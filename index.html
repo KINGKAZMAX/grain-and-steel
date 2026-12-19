@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#080b10" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>麥浪鐵甲 · GRAIN &amp; STEEL — 紀元2089純代碼體素機甲戰</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="loading">
+    <div class="logo">GRAIN &amp; STEEL</div>
+    <div class="sub" id="load-title">麥浪鐵甲 · 紀元 2089 — 100% 純代碼即時體素引擎與六國程序化配樂</div>
+    <div class="loader-bar"><div class="loader-fill"></div></div>
+    <div class="sub" id="load-status">正在初始化 C11 體素核心與 3072×2304 全球戰區...</div>
+  </div>
+
+  <div id="app">
+    <div id="topbar">
+      <button class="tb-btn gold" id="tb-menu" title="返回主選單">選單</button>
+      <select class="tb-sel" id="tb-map" aria-label="戰區選擇" title="切換五國戰區 [F1-F5]"></select>
+      <select class="tb-sel" id="tb-mech" aria-label="機甲選擇" title="切換六國機甲 [1-6]"></select>
+      <button class="tb-btn lang" id="tb-lang" title="切換繁體中文 / English [L]">繁/EN</button>
+      <button class="tb-btn" id="tb-tod" title="切換晝夜光影 [T]">晴日</button>
+      <button class="tb-btn" id="tb-ai" title="自動戰鬥影院 AI [O]">AI觀戰</button>
+      <button class="tb-btn" id="tb-qual" title="畫質檔位">均衡</button>
+      <button class="tb-btn active" id="tb-sfx" title="開關即時合成音效">音效</button>
+      <button class="tb-btn active" id="tb-bgm" title="開關六國程序化配樂 [B]">配樂</button>
+      <button class="tb-btn" id="tb-touch" title="切換行動觸控搖桿">觸控</button>
+      <button class="tb-btn desk-only" id="tb-shot" title="儲存 4 倍高清像素截圖 [F12]">截圖</button>
+      <button class="tb-btn desk-only" id="tb-fs" title="全螢幕 [F11]">全螢幕</button>
+    </div>
+
+    <div id="stage-wrap">
+      <canvas id="game" width="384" height="216"></canvas>
+      <!-- Sleek Portrait Mobile Cockpit Console: One-Tap 5-Nation & 6-Mech Switcher -->
+      <div id="mobile-deck">
+        <div class="deck-group">
+          <span class="deck-hdr" id="deck-map-hdr">五大戰區</span>
+          <div class="deck-row" id="deck-maps"></div>
+        </div>
+        <div class="deck-group">
+          <span class="deck-hdr" id="deck-mech-hdr">六國機甲</span>
+          <div class="deck-row" id="deck-mechs"></div>
+        </div>
+        <div class="deck-tip" id="deck-tip">滑動上方戰場畫面瞄準開火 · 左搖桿移動 · 右鍵施放技能</div>
+      </div>
+    </div>
+
+    <div id="desktop-hint">
+      WASD 移動 · 滑鼠瞄準 · 左鍵主炮 · 右鍵副武器 · 空白鍵懸停/重踏 · Shift 衝刺 · E 特殊近防 · 1-6 六國機甲 · L 繁/英 · B 配樂 · T 晝夜 · O AI觀戰
+    </div>
+
+    <button id="audio-banner">🔊 點擊螢幕任意位置開啟即時合成音效與六國戰區配樂</button>
+
+    <!-- Mobile & Touch Dual Control Overlay -->
+    <div id="touch-layer">
+      <div class="joy-zone" id="joy-move">
+        <div class="joy-knob" id="joy-move-knob"></div>
+        <div class="joy-label" id="lbl-move">移動</div>
+      </div>
+
+      <div id="action-pad">
+        <button class="act-btn" id="btn-fire">FIRE<span id="lbl-fire">主炮</span></button>
+        <button class="act-btn" id="btn-msl">MSL<span id="lbl-msl">副武</span></button>
+        <button class="act-btn" id="btn-fly">FLY<span id="lbl-fly">懸停</span></button>
+        <button class="act-btn" id="btn-dash">DASH<span id="lbl-dash">衝刺</span></button>
+        <button class="act-btn" id="btn-pd">PD<span id="lbl-pd">空爆</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./grain_and_steel.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
