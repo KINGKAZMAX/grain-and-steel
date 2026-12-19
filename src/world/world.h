@@ -8,8 +8,8 @@
 #include "../engine/core.h"
 #include "../engine/jobs.h"
 
-#define WX 3072
-#define WYD 2304
+#define WX 4096
+#define WYD 3072
 #define G 4
 #define GW (WX / G)
 #define GH (WYD / G)
@@ -20,15 +20,16 @@ static float burn[GH][GW], blood[GH][GW], cutg[GH][GW], heat[GH][GW];
 static float wRip[GH][GW], wRipV[GH][GW];                      // 2D water ripple height & velocity
 
 typedef enum {
-  MAP_HARVEST  = 0, // Op 1: Eastern Commonwealth — Vast Golden Wheat Frontier & Twin Creeks
-  MAP_CROSSING = 1, // Op 2: Nordic Iron Empire — Wheat Valley -> 3 River Bridges -> Fortified Suburbs
+  MAP_HARVEST  = 0, // Op 1: Eastern Commonwealth — Vast Golden Wheat Frontier, Village & Twin Creeks
+  MAP_CROSSING = 1, // Op 2: Nordic Iron Empire — Wheat Valley -> 3 River Bridges -> Town School & Suburbs
   MAP_SKYLINE  = 2, // Op 3: Neo-Pacific Metroplex — Dense Destructible Neon City + Central Park
   MAP_OASIS    = 3, // Op 4: Sunsea Coalition — Golden Desert Dunes, Oasis Lake & Sandstone Bastions
   MAP_FOUNDRY  = 4, // Op 5: Red Foundry Republic — Winter Snow Steppe, Frosted Wheat & Steel Mills
-  MAP_COUNT    = 5
+  MAP_GRAND    = 5, // Op 6: Starfield Grand Corridor — Seamless City + School Campus + Countryside Village!
+  MAP_COUNT    = 6
 } MapId;
 
-static MapId curMap = MAP_HARVEST;
+static MapId curMap = MAP_GRAND;
 
 enum {
   T_WHEAT = 0,
@@ -44,7 +45,9 @@ enum {
   T_PARK_GRASS,
   T_DIRT_PAD,
   T_SAND,
-  T_SNOW
+  T_SNOW,
+  T_TRACK,
+  T_SOCCER
 };
 
 // ---------------------------------------------------------------- map layouts
@@ -62,135 +65,192 @@ static inline void unlayout(float u, float v, float *x, float *y) {
   *y = RY0 + u * RS + v * RC;
 }
 
-// River center Y for Crossing map (3072x2304 wide river valley)
+// River center Y for Crossing map (4096x3072 wide river valley)
 static inline float crossing_river_y(float x) {
-  return 1120.0f + 58.0f * sinf(x * 0.0032f + 0.5f) + 22.0f * sinf(x * 0.009f);
+  return 1480.0f + 68.0f * sinf(x * 0.0028f + 0.5f) + 24.0f * sinf(x * 0.008f);
 }
 
-// Creek center X for Harvest map (meanders across the vast eastern plains)
+// Creek center X for Harvest & Grand Village maps
 static inline float harvest_creek_x(float y) {
-  return 1920.0f + 120.0f * sinf(y * 0.0035f + 0.3f) - (y - 1050.0f) * 0.24f;
+  return 2480.0f + 130.0f * sinf(y * 0.0030f + 0.3f) - (y - 1400.0f) * 0.22f;
 }
 
 static inline int world_gtype(float x, float y) {
+  if (curMap == MAP_GRAND) {
+    // SEAMLESS 4096x3072 GRAND CORRIDOR: Metropolis (North & East) + School Campus (Center-West) + Village/Wheat (South)!
+    // Southern meandering countryside creek
+    float creekY = 2480.0f + 56.0f * sinf(x * 0.0032f + 0.6f);
+    int onMainV1 = fabsf(x - 1960.0f) < 34.0f;
+    int onMainV2 = fabsf(x - 2740.0f) < 32.0f;
+    int onMainV3 = fabsf(x - 3440.0f) < 28.0f;
+    int onMainV0 = fabsf(x - 860.0f)  < 26.0f;
+    int onHwyN   = fabsf(y - 580.0f)  < 30.0f;
+    int onHwyMid = fabsf(y - 1140.0f) < 34.0f;
+    int onHwySou = fabsf(y - 1860.0f) < 32.0f;
+    if (fabsf(y - creekY) < 44.0f) {
+      if (onMainV0 || onMainV1 || onMainV2 || onMainV3) return T_BRIDGE;
+      return T_WATER;
+    }
+    // City + Campus Avenue Network
+    if (onMainV1 || onHwyMid || onHwySou) return T_ASPHALT;
+    if ((onMainV2 || onMainV3 || onHwyN) && y < 1920.0f) return T_ASPHALT;
+    if (onMainV0 && y < 1920.0f) return T_ASPHALT;
+    // Rural village lanes south of y=1860
+    if ((onMainV0 || onMainV2) && y >= 1860.0f) return T_ROAD;
+    if (fabsf(y - 2180.0f - 22.0f * sinf(x * 0.005f)) < 14.0f && x < 2900.0f) return T_ROAD;
+
+    // SCHOOL CAMPUS (Center-West: x=910..1900, y=1185..1815)
+    if (x > 905.0f && x < 1905.0f && y > 1185.0f && y < 1815.0f) {
+      // Athletic Oval Track + Chalk-Lined Soccer Pitch (x center 1560, y center 1530)
+      float tx = (x - 1560.0f) / 185.0f, ty = (y - 1530.0f) / 118.0f;
+      float td = tx * tx + ty * ty;
+      if (td < 0.62f) return T_SOCCER;
+      if (td < 1.00f) return T_TRACK;
+      // School main building & courtyard apron
+      if (x > 960.0f && x < 1340.0f && y > 1230.0f && y < 1760.0f) return T_PLAZA;
+      return T_PARK_GRASS;
+    }
+
+    // METROPOLIS CENTRAL PARK (East: x=2040..2660, y=1210..1780)
+    if (x > 2040.0f && x < 2660.0f && y > 1210.0f && y < 1780.0f) {
+      float pdx = (x - 2350.0f) / 98.0f, pdy = (y - 1495.0f) / 68.0f;
+      float pd2 = pdx * pdx + pdy * pdy;
+      if (pd2 < 1.0f) return T_WATER;
+      if (pd2 < 1.24f || fabsf(x - 2350.0f) < 11.0f || fabsf(y - 1495.0f) < 11.0f) return T_PLAZA;
+      return T_PARK_GRASS;
+    }
+
+    // METROPOLIS BLOCKS (North y<1140 & East x>1960, y<1860)
+    if (y < 1140.0f || (x > 1960.0f && y < 1860.0f)) {
+      if (fabsf(x - 1960.0f) < 46.0f || fabsf(x - 2740.0f) < 44.0f || fabsf(x - 3440.0f) < 40.0f ||
+          fabsf(y - 580.0f) < 42.0f || fabsf(y - 1140.0f) < 46.0f || fabsf(y - 1860.0f) < 44.0f)
+        return T_SIDEWALK;
+      if (x < 420.0f || x > 3760.0f || y < 220.0f) return T_WHEAT;
+      return T_PLAZA;
+    }
+
+    // COUNTRYSIDE VILLAGE & GOLDEN WHEAT FIELDS (South y>=1860 & Far West x<=905)
+    if (x > 1050.0f && x < 1760.0f && y > 1940.0f && y < 2280.0f) return T_DIRT_PAD; // Village cottages green
+    if (x > 2120.0f && x < 2640.0f && y > 1960.0f && y < 2260.0f) return T_DIRT_PAD; // Farmstead barns & silos
+    if (fabsf(y - creekY) < 62.0f) return T_VERGE;
+    if (x < 780.0f && y > 1960.0f) return T_CORN;
+    return T_WHEAT;
+  }
+
   if (curMap == MAP_HARVEST) {
     float cx = harvest_creek_x(y);
     float cd = fabsf(x - cx);
     float u, v; layout(x, y, &u, &v);
-    float vv = v - 7.0f * sinf(u * 0.009f) - 240.0f; // road runs nicely across upper-middle of 3072x2304
-    // Secondary southern dirt farm track
-    float trackY = 1520.0f + 35.0f * sinf(x * 0.005f);
-    int onTrack = fabsf(y - trackY) < 13.0f;
-    if ((fabsf(vv) < 16.0f || onTrack) && cd < 38.0f) return T_BRIDGE;
-    if (cd < 28.0f + 4.0f * sinf(y * 0.035f)) return T_WATER;
-    if (cd < 44.0f && fabsf(vv) >= 14.0f && !onTrack) return T_VERGE;
+    float vv = v - 7.0f * sinf(u * 0.008f) - 420.0f;
+    float trackY = 2040.0f + 40.0f * sinf(x * 0.0045f);
+    int onTrack = fabsf(y - trackY) < 14.0f;
+    if ((fabsf(vv) < 18.0f || onTrack) && cd < 42.0f) return T_BRIDGE;
+    if (cd < 32.0f + 5.0f * sinf(y * 0.030f)) return T_WATER;
+    if (cd < 50.0f && fabsf(vv) >= 16.0f && !onTrack) return T_VERGE;
 
-    if (x > 620.0f && x < 840.0f && y > 760.0f && y < 920.0f && fabsf(vv) > 15.0f) return T_DIRT_PAD;
+    if (x > 920.0f && x < 1420.0f && y > 1020.0f && y < 1260.0f && fabsf(vv) > 16.0f) return T_DIRT_PAD;
     if (onTrack) return T_ROAD;
 
     float e = (vnoise(u * 0.11f, 3.3f) - 0.5f) * 5.0f;
-    if (fabsf(vv) < 15.0f) return T_ROAD;
-    if (vv < -40.0f + e) return T_CORN;
+    if (fabsf(vv) < 17.0f) return T_ROAD;
+    if (vv < -45.0f + e) return T_CORN;
     if (vv < 0.0f) return T_FARVERGE;
-    if (vv < 28.0f + e) return T_VERGE;
+    if (vv < 30.0f + e) return T_VERGE;
     return T_WHEAT;
   }
 
   if (curMap == MAP_CROSSING) {
     float ry = crossing_river_y(x);
     float rd = y - ry;
-    int onMainHwy  = fabsf(x - 1536.0f) < 40.0f;
-    int onWestRoad = fabsf(x - 840.0f)  < 20.0f;
-    int onEastRoad = fabsf(x - 2230.0f) < 20.0f;
-    if (fabsf(rd) < 66.0f) {
+    int onMainHwy  = fabsf(x - 2048.0f) < 38.0f;
+    int onWestRoad = fabsf(x - 1120.0f) < 24.0f;
+    int onEastRoad = fabsf(x - 2976.0f) < 24.0f;
+    if (fabsf(rd) < 72.0f) {
       if (onMainHwy || onWestRoad || onEastRoad) return T_BRIDGE;
       return T_WATER;
     }
-    if (rd < -66.0f) {
-      if (fabsf(y - 820.0f) < 28.0f || fabsf(y - 460.0f) < 26.0f) return T_ASPHALT;
+    if (rd < -72.0f) {
+      if (fabsf(y - 1080.0f) < 30.0f || fabsf(y - 620.0f) < 28.0f) return T_ASPHALT;
       if (onMainHwy || onWestRoad || onEastRoad) return T_ASPHALT;
-      if (fabsf(y - 820.0f) < 38.0f || fabsf(y - 460.0f) < 36.0f ||
-          fabsf(x - 1536.0f) < 50.0f || fabsf(x - 840.0f) < 30.0f || fabsf(x - 2230.0f) < 30.0f)
+      if (fabsf(y - 1080.0f) < 42.0f || fabsf(y - 620.0f) < 40.0f ||
+          fabsf(x - 2048.0f) < 50.0f || fabsf(x - 1120.0f) < 34.0f || fabsf(x - 2976.0f) < 34.0f)
         return T_SIDEWALK;
-      if (rd > -130.0f) return T_PARK_GRASS;
-      if (x > 960.0f && x < 2110.0f && y > 500.0f && y < 780.0f) return T_PLAZA;
+      // Town School Track north-west of bridge!
+      float tx = (x - 1560.0f) / 145.0f, ty = (y - 850.0f) / 92.0f;
+      if (tx * tx + ty * ty < 0.62f) return T_SOCCER;
+      if (tx * tx + ty * ty < 1.00f) return T_TRACK;
+      if (rd > -145.0f) return T_PARK_GRASS;
+      if (x > 1240.0f && x < 2860.0f && y > 660.0f && y < 1040.0f) return T_PLAZA;
       return T_PARK_GRASS;
     }
     if (onMainHwy) return T_ASPHALT;
-    if (fabsf(x - 1536.0f) < 50.0f) return T_VERGE;
+    if (fabsf(x - 2048.0f) < 48.0f) return T_VERGE;
     if (onWestRoad || onEastRoad) return T_ROAD;
-    if (fabsf(y - 1600.0f - 18.0f * sinf(x * 0.006f)) < 14.0f) return T_ROAD;
-    if (rd < 92.0f) return T_VERGE;
-    if (x < 720.0f && y > 1650.0f) return T_CORN;
+    if (fabsf(y - 2100.0f - 22.0f * sinf(x * 0.005f)) < 15.0f) return T_ROAD;
+    if (rd < 100.0f) return T_VERGE;
+    if (x < 960.0f && y > 2180.0f) return T_CORN;
     return T_WHEAT;
   }
 
   if (curMap == MAP_SKYLINE) {
-    // Central Park oasis in heart of 3072x2304 metropolis!
-    int inPark = (x >= 1250.0f && x <= 1822.0f && y >= 890.0f && y <= 1410.0f);
+    // Central Park oasis in heart of 4096x3072 metropolis!
+    int inPark = (x >= 1660.0f && x <= 2436.0f && y >= 1180.0f && y <= 1890.0f);
     if (inPark) {
-      float pdx = (x - 1536.0f) / 96.0f, pdy = (y - 1150.0f) / 62.0f;
+      float pdx = (x - 2048.0f) / 128.0f, pdy = (y - 1536.0f) / 84.0f;
       float pd2 = pdx * pdx + pdy * pdy;
       if (pd2 < 1.0f) return T_WATER;
       if (pd2 < 1.24f) return T_PLAZA;
-      if (fabsf(x - 1536.0f) < 12.0f || fabsf(y - 1150.0f) < 12.0f) return T_PLAZA;
-      float wdx = (x - 1340.0f) / 60.0f, wdy = (y - 1150.0f) / 170.0f;
-      float edx = (x - 1732.0f) / 60.0f, edy = (y - 1150.0f) / 170.0f;
+      if (fabsf(x - 2048.0f) < 14.0f || fabsf(y - 1536.0f) < 14.0f) return T_PLAZA;
+      float wdx = (x - 1785.0f) / 80.0f, wdy = (y - 1536.0f) / 220.0f;
+      float edx = (x - 2310.0f) / 80.0f, edy = (y - 1536.0f) / 220.0f;
       float edgeN = (vnoise(x / 18.0f, y / 18.0f) - 0.5f) * 0.25f;
-      if (wdx * wdx + wdy * wdy + edgeN < 1.0f && fabsf(y - 1150.0f) > 16.0f) return T_WHEAT;
-      if (edx * edx + edy * edy + edgeN < 1.0f && fabsf(y - 1150.0f) > 16.0f) return T_WHEAT;
+      if (wdx * wdx + wdy * wdy + edgeN < 1.0f && fabsf(y - 1536.0f) > 18.0f) return T_WHEAT;
+      if (edx * edx + edy * edy + edgeN < 1.0f && fabsf(y - 1536.0f) > 18.0f) return T_WHEAT;
       return T_PARK_GRASS;
     }
-    // 5x4 Mega-City Avenue Grid
-    float vx = minf(minf(fabsf(x - 520.0f), fabsf(x - 1190.0f)),
-                    minf(fabsf(x - 1882.0f), fabsf(x - 2552.0f)));
-    float hy = minf(minf(fabsf(y - 440.0f), fabsf(y - 830.0f)),
-                    minf(fabsf(y - 1470.0f), fabsf(y - 1860.0f)));
-    if (vx < 34.0f || hy < 32.0f) return T_ASPHALT;
-    if (vx < 46.0f || hy < 44.0f) return T_SIDEWALK;
-    // Outer greenbelt golden wheat fields wrapping the metropolis!
-    if (x < 310.0f || x > 2762.0f || y < 230.0f || y > 2070.0f) return T_WHEAT;
+    float vx = minf(minf(fabsf(x - 680.0f), fabsf(x - 1580.0f)),
+                    minf(fabsf(x - 2516.0f), fabsf(x - 3416.0f)));
+    float hy = minf(minf(fabsf(y - 580.0f), fabsf(y - 1100.0f)),
+                    minf(fabsf(y - 1970.0f), fabsf(y - 2490.0f)));
+    if (vx < 36.0f || hy < 34.0f) return T_ASPHALT;
+    if (vx < 48.0f || hy < 46.0f) return T_SIDEWALK;
+    if (x < 380.0f || x > 3716.0f || y < 260.0f || y > 2812.0f) return T_WHEAT;
     return T_PLAZA;
   }
 
   if (curMap == MAP_OASIS) {
-    // Sunsea Desert Coalition: Turquoise Oasis Lake + Golden Dunes + Desert Highway + Sandstone Citadels!
-    float odx = (x - 1536.0f) / 220.0f, ody = (y - 1150.0f) / 145.0f;
+    float odx = (x - 2048.0f) / 290.0f, ody = (y - 1536.0f) / 195.0f;
     float onoise = (vnoise(x / 48.0f, y / 48.0f) - 0.5f) * 0.28f;
     float od2 = odx * odx + ody * ody + onoise;
-    int onHwyH = fabsf(y - 1150.0f) < 28.0f;
-    int onHwyV = fabsf(x - 1536.0f) < 28.0f;
+    int onHwyH = fabsf(y - 1536.0f) < 32.0f;
+    int onHwyV = fabsf(x - 2048.0f) < 32.0f;
     if (od2 < 0.72f) {
       if (onHwyH || onHwyV) return T_BRIDGE;
       return T_WATER;
     }
     if (onHwyH || onHwyV) return T_ASPHALT;
-    // Oasis fertile belt: emerald grass + golden desert reeds/wheat around the lake!
     if (od2 < 1.35f) return T_PARK_GRASS;
     if (od2 < 2.20f) return T_WHEAT;
-    // Sandstone fortified compounds at NW, NE, SE quadrants
-    if ((x > 760.0f && x < 1180.0f && y > 540.0f && y < 860.0f) ||
-        (x > 1890.0f && x < 2310.0f && y > 540.0f && y < 860.0f) ||
-        (x > 1890.0f && x < 2310.0f && y > 1440.0f && y < 1760.0f)) return T_PLAZA;
+    if ((x > 1000.0f && x < 1560.0f && y > 720.0f && y < 1140.0f) ||
+        (x > 2530.0f && x < 3090.0f && y > 720.0f && y < 1140.0f) ||
+        (x > 2530.0f && x < 3090.0f && y > 1930.0f && y < 2350.0f)) return T_PLAZA;
     return T_SAND;
   }
 
-  // MAP_FOUNDRY: Red Foundry Republic — Snow Steppe, Frosted Winter Wheat, Slate Canal & Industrial Yards!
+  // MAP_FOUNDRY: Red Foundry Republic — 4096x3072 Snow Steppe, Winter Wheat, Slate Canal & Industrial Yards!
   {
-    float canalY = 1150.0f + 30.0f * sinf(x * 0.004f);
+    float canalY = 1536.0f + 36.0f * sinf(x * 0.0035f);
     float cd = fabsf(y - canalY);
-    int onRoadW = fabsf(x - 1024.0f) < 30.0f;
-    int onRoadC = fabsf(x - 1536.0f) < 34.0f;
-    int onRoadE = fabsf(x - 2048.0f) < 30.0f;
-    if (cd < 48.0f) {
+    int onRoadW = fabsf(x - 1360.0f) < 32.0f;
+    int onRoadC = fabsf(x - 2048.0f) < 36.0f;
+    int onRoadE = fabsf(x - 2736.0f) < 32.0f;
+    if (cd < 56.0f) {
       if (onRoadW || onRoadC || onRoadE) return T_BRIDGE;
       return T_WATER;
     }
-    if (onRoadW || onRoadC || onRoadE || fabsf(y - 720.0f) < 28.0f || fabsf(y - 1580.0f) < 28.0f) return T_ASPHALT;
-    // Industrial steel mill concrete aprons north of canal
-    if (y > 460.0f && y < 1040.0f && x > 680.0f && x < 2390.0f) return T_PLAZA;
-    // Hardy golden winter wheat patches south of canal!
-    if (y > 1240.0f && y < 1940.0f && (x < 960.0f || (x > 1100.0f && x < 1460.0f) || (x > 1610.0f && x < 1980.0f))) return T_WHEAT;
+    if (onRoadW || onRoadC || onRoadE || fabsf(y - 960.0f) < 30.0f || fabsf(y - 2110.0f) < 30.0f) return T_ASPHALT;
+    if (y > 600.0f && y < 1390.0f && x > 900.0f && x < 3190.0f) return T_PLAZA;
+    if (y > 1650.0f && y < 2580.0f && (x < 1280.0f || (x > 1460.0f && x < 1940.0f) || (x > 2150.0f && x < 2640.0f))) return T_WHEAT;
     return T_SNOW;
   }
 }
@@ -504,6 +564,7 @@ static float TONE_G[5][3], TONE_U[4][3], TONE_PARK[4][3];
 static float C_ASPH[3], C_ASPHD[3], C_LINEW[3], C_LINEY[3], C_WALK1[3], C_WALK2[3], C_PLAZA1[3], C_PLAZA2[3];
 static float C_BRIDGE1[3], C_BRIDGE2[3], C_WATER1[3], C_WATER2[3], C_FOAM[3], C_PARK_SOIL[3];
 static float C_SAND1[3], C_SAND2[3], C_SAND_DUNE[3], C_SNOW1[3], C_SNOW2[3], C_SNOW_SH[3];
+static float C_TRACK1[3], C_TRACK2[3], C_PITCH1[3], C_PITCH2[3];
 
 static void field_init(void) {
   hexlin(0x1c3a1a, C_ROOT); hexlin(0x5a7420, C_STEM); hexlin(0xc98a16, C_TOP);
@@ -530,9 +591,11 @@ static void field_init(void) {
   hexlin(0x7c7e82, C_BRIDGE1); hexlin(0x63666c, C_BRIDGE2);
   hexlin(0x1f5c78, C_WATER1); hexlin(0x3686a2, C_WATER2); hexlin(0xdaf4ff, C_FOAM);
   hexlin(0x284d22, C_PARK_SOIL);
-  // Desert Dunes & Winter Snow palettes
+  // Desert Dunes, Winter Snow & School Track/Soccer Pitch palettes
   hexlin(0xe2b76e, C_SAND1);  hexlin(0xc79248, C_SAND2);  hexlin(0xf2d194, C_SAND_DUNE);
   hexlin(0xe8f0f6, C_SNOW1);  hexlin(0xc4d4e2, C_SNOW2);  hexlin(0xa2b8cc, C_SNOW_SH);
+  hexlin(0xb64a36, C_TRACK1); hexlin(0x943828, C_TRACK2);
+  hexlin(0x3a8f3e, C_PITCH1); hexlin(0x2e7a34, C_PITCH2);
 }
 
 // ---------------------------------------------------------------- fast LUT-accelerated curved blade
@@ -638,7 +701,7 @@ static void draw_fields_strip(int minx, int maxx, int wid, void *ctx) {
     if (rx < 2.0f || ry < 2.0f || rx > WX - 3.0f || ry > WYD - 3.0f) continue;
 
     int ty = world_gtype(rx, ry);
-    if (ty == T_ASPHALT || ty == T_SIDEWALK || ty == T_PLAZA || ty == T_WATER || ty == T_BRIDGE || ty == T_DIRT_PAD || ty == T_CORN)
+    if (ty == T_ASPHALT || ty == T_SIDEWALK || ty == T_PLAZA || ty == T_WATER || ty == T_BRIDGE || ty == T_DIRT_PAD || ty == T_CORN || ty == T_TRACK || ty == T_SOCCER)
       continue;
     if (ty == T_SAND) {
       // Sparse wind-swept golden desert dune scrub tufts!
@@ -686,7 +749,7 @@ static void draw_fields_strip(int minx, int maxx, int wid, void *ctx) {
     B.blood = bl > 0.04f + r4 * 0.75f ? minf(1.0f, 0.55f + bl) : 0.0f;
 
     if (ty == T_WHEAT) {
-      float hh = 10.5f + 4.0f * r3;
+      float hh = 7.6f + 3.0f * r3; // finely scaled panoramic RTS golden wheat!
       if (curMap == MAP_HARVEST) {
         float tl = fmodf(u + 4000.0f, 172.0f);
         float tr = minf(fabsf(tl - 20.0f), fabsf(tl - 39.0f));
@@ -759,8 +822,8 @@ static void draw_fields_strip(int minx, int maxx, int wid, void *ctx) {
     if (B.hgt > 0.8f) draw_blade_clipped(rx, ry, &B, minx, maxx);
   }
 
-  // ---- Corn stalks (Harvest & Crossing southwest patch)
-  if (curMap == MAP_HARVEST || curMap == MAP_CROSSING) {
+  // ---- Corn stalks (Harvest, Crossing & Grand Corridor village patch)
+  if (curMap == MAP_HARVEST || curMap == MAP_CROSSING || curMap == MAP_GRAND) {
     const float ROW = 7.0f, STEP = 3.5f;
     float cx0 = x0 - 20.0f, cx1 = x1 + 20.0f, cy0 = y0 - 10.0f, cy1 = y1 + 48.0f;
     for (int r = (int)floorf(cy0 / ROW); r <= (int)ceilf(cy1 / ROW); r++) {
@@ -771,7 +834,7 @@ static void draw_fields_strip(int minx, int maxx, int wid, void *ctx) {
         if (rx < 2.0f || ry < 2.0f || rx > WX - 3.0f || ry > WYD - 3.0f) continue;
         if (world_gtype(rx, ry) != T_CORN) continue;
         float bu = gnear(burn, rx, ry), ct = gnear(cutg, rx, ry);
-        float hgt = (24.0f + 6.0f * r3) * (1.0f - 0.6f * bu) * (1.0f - 0.75f * ct);
+        float hgt = (16.5f + 4.2f * r3) * (1.0f - 0.6f * bu) * (1.0f - 0.75f * ct);
         if (hgt < 3.0f) continue;
         float bx, by; bend_at(rx, ry, 0.8f + 0.4f * r1, 0.42f, &bx, &by);
         float sv0 = sm_get(rx, ry, hgt * 0.8f), cld = cloud_shade(rx, ry, t);
@@ -899,42 +962,82 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
         } else {
           // Crisp road markings: dashed white lanes, double yellow centerlines, crosswalks!
           int markW = 0, markY = 0;
-          if (curMap == MAP_CROSSING) {
-            if (fabsf(x - 1536.0f) < 40.0f) {
-              if (fabsf(x - 1536.0f) < 1.2f || (fabsf(fabsf(x - 1536.0f) - 2.6f) < 0.8f)) markY = 1;
-              if ((fabsf(fabsf(x - 1536.0f) - 18.0f) < 1.1f) && ((int)y & 31) < 15) markW = 1;
-              if (isBridge && fabsf(fabsf(x - 1536.0f) - 37.5f) < 2.2f) {
-                for (int q = 0; q < 3; q++) c[q] = C_WALK1[q];
-              }
-            }
-            if (fabsf(y - 820.0f) < 28.0f || fabsf(y - 460.0f) < 26.0f) {
-              float cy = fabsf(y - 820.0f) < 28.0f ? 820.0f : 460.0f;
-              if (fabsf(y - cy) < 1.2f && fabsf(x - 1536.0f) > 44.0f) markY = 1;
-            }
-          } else if (curMap == MAP_SKYLINE) {
-            float vx = minf(minf(fabsf(x - 520.0f), fabsf(x - 1190.0f)),
-                            minf(fabsf(x - 1882.0f), fabsf(x - 2552.0f)));
-            float hy = minf(minf(fabsf(y - 440.0f), fabsf(y - 830.0f)),
-                            minf(fabsf(y - 1470.0f), fabsf(y - 1860.0f)));
-            int inInter = (vx < 36.0f && hy < 34.0f);
+          if (curMap == MAP_GRAND) {
+            float vx = minf(minf(fabsf(x - 860.0f), fabsf(x - 1960.0f)),
+                            minf(fabsf(x - 2740.0f), fabsf(x - 3440.0f)));
+            float hy = minf(fabsf(y - 580.0f), minf(fabsf(y - 1140.0f), fabsf(y - 1860.0f)));
+            int inInter = (vx < 36.0f && hy < 36.0f);
             if (!inInter) {
               if (vx < 34.0f) {
-                if (vx < 1.1f) markY = 1;
-                if (fabsf(vx - 16.0f) < 1.0f && ((int)y & 31) < 14) markW = 1;
-                if (hy >= 34.0f && hy < 48.0f && (((int)x) & 7) < 4) markW = 1;
+                if (vx < 1.2f) markY = 1;
+                if (fabsf(vx - 15.5f) < 1.0f && ((int)y & 31) < 14) markW = 1;
+                if (hy >= 36.0f && hy < 50.0f && (((int)x) & 7) < 4) markW = 1; // zebra crosswalk!
               }
-              if (hy < 32.0f) {
-                if (hy < 1.1f) markY = 1;
-                if (fabsf(hy - 15.0f) < 1.0f && ((int)x & 31) < 14) markW = 1;
+              if (hy < 34.0f) {
+                if (hy < 1.2f) markY = 1;
+                if (fabsf(hy - 15.5f) < 1.0f && ((int)x & 31) < 14) markW = 1;
                 if (vx >= 36.0f && vx < 50.0f && (((int)y) & 7) < 4) markW = 1;
               }
             }
+          } else if (curMap == MAP_CROSSING) {
+            if (fabsf(x - 2048.0f) < 38.0f) {
+              if (fabsf(x - 2048.0f) < 1.2f || (fabsf(fabsf(x - 2048.0f) - 2.6f) < 0.8f)) markY = 1;
+              if ((fabsf(fabsf(x - 2048.0f) - 18.0f) < 1.1f) && ((int)y & 31) < 15) markW = 1;
+              if (isBridge && fabsf(fabsf(x - 2048.0f) - 35.5f) < 2.2f) {
+                for (int q = 0; q < 3; q++) c[q] = C_WALK1[q];
+              }
+            }
+            if (fabsf(y - 1080.0f) < 30.0f || fabsf(y - 620.0f) < 28.0f) {
+              float cy = fabsf(y - 1080.0f) < 30.0f ? 1080.0f : 620.0f;
+              if (fabsf(y - cy) < 1.2f && fabsf(x - 2048.0f) > 44.0f) markY = 1;
+            }
+          } else if (curMap == MAP_SKYLINE) {
+            float vx = minf(minf(fabsf(x - 680.0f), fabsf(x - 1580.0f)),
+                            minf(fabsf(x - 2516.0f), fabsf(x - 3416.0f)));
+            float hy = minf(minf(fabsf(y - 580.0f), fabsf(y - 1100.0f)),
+                            minf(fabsf(y - 1970.0f), fabsf(y - 2490.0f)));
+            int inInter = (vx < 38.0f && hy < 36.0f);
+            if (!inInter) {
+              if (vx < 36.0f) {
+                if (vx < 1.1f) markY = 1;
+                if (fabsf(vx - 16.0f) < 1.0f && ((int)y & 31) < 14) markW = 1;
+                if (hy >= 36.0f && hy < 50.0f && (((int)x) & 7) < 4) markW = 1;
+              }
+              if (hy < 34.0f) {
+                if (hy < 1.1f) markY = 1;
+                if (fabsf(hy - 15.0f) < 1.0f && ((int)x & 31) < 14) markW = 1;
+                if (vx >= 38.0f && vx < 52.0f && (((int)y) & 7) < 4) markW = 1;
+              }
+            }
           } else if (curMap == MAP_OASIS || curMap == MAP_FOUNDRY) {
-            if (fabsf(x - 1536.0f) < 34.0f && fabsf(x - 1536.0f) < 1.2f) markY = 1;
-            if (fabsf(y - 1150.0f) < 28.0f && fabsf(y - 1150.0f) < 1.2f) markY = 1;
+            if (fabsf(x - 2048.0f) < 36.0f && fabsf(x - 2048.0f) < 1.2f) markY = 1;
+            if (fabsf(y - 1536.0f) < 32.0f && fabsf(y - 1536.0f) < 1.2f) markY = 1;
           }
           if (markW) for (int q = 0; q < 3; q++) c[q] = lerpf(c[q], C_LINEW[q], 0.82f);
           if (markY) for (int q = 0; q < 3; q++) c[q] = lerpf(c[q], C_LINEY[q], 0.88f);
+        }
+      } else if (ty == T_TRACK) {
+        // School Red Clay Athletic Running Track with crisp white running lanes!
+        float cxT = (curMap == MAP_GRAND) ? 1560.0f : 1560.0f;
+        float cyT = (curMap == MAP_GRAND) ? 1530.0f : 850.0f;
+        float rxT = (curMap == MAP_GRAND) ? 185.0f  : 145.0f;
+        float ryT = (curMap == MAP_GRAND) ? 118.0f  : 92.0f;
+        float tr = sqrtf(((x - cxT) / rxT) * ((x - cxT) / rxT) + ((y - cyT) / ryT) * ((y - cyT) / ryT));
+        for (int q = 0; q < 3; q++) c[q] = lerpf(C_TRACK2[q], C_TRACK1[q], n);
+        float lane = fmodf(tr * 16.0f, 1.0f);
+        if (lane < 0.08f || tr > 0.975f || tr < 0.795f) {
+          for (int q = 0; q < 3; q++) c[q] = lerpf(c[q], C_LINEW[q], 0.78f);
+        }
+      } else if (ty == T_SOCCER) {
+        // Manicured emerald school soccer pitch with mowed stripes & chalk lines!
+        float cxT = 1560.0f, cyT = (curMap == MAP_GRAND) ? 1530.0f : 850.0f;
+        int stripe = (((int)x) / 22) & 1;
+        for (int q = 0; q < 3; q++) c[q] = lerpf(stripe ? C_PITCH1[q] : C_PITCH2[q], C_PITCH1[q], n * 0.3f);
+        float dx = fabsf(x - cxT), dy = fabsf(y - cyT);
+        float cr = sqrtf(dx * dx + dy * dy);
+        if (dx < 1.3f || fabsf(cr - 26.0f) < 1.3f ||
+            (fabsf(dx - 92.0f) < 1.4f && dy < 54.0f) || (fabsf(dy - 54.0f) < 1.4f && dx < 92.0f)) {
+          for (int q = 0; q < 3; q++) c[q] = lerpf(c[q], C_LINEW[q], 0.88f);
         }
       } else if (ty == T_SAND) {
         // Golden desert dunes with wind-carved ripple bands!
@@ -1015,7 +1118,17 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
       float dl[3]; dyn_light(x, y, 1.0f, NULL, dl);
       float ht = gnear(heat, x, y);
       float li = sv * SUN.z * open;
-      for (int q = 0; q < 3; q++) c[q] = c[q] * (sunCol[q] * li + skyCol[q] * (0.35f + 0.65f * open) + dl[q]);
+      float wetSheen = 0.0f;
+      if (wetFactor > 0.05f && (ty == T_ASPHALT || ty == T_BRIDGE || ty == T_PLAZA || ty == T_SIDEWALK || ty == T_TRACK)) {
+        // Darkened slick wet road surface + shimmering sky/puddle reflection!
+        float puddle = sstep(0.45f, 0.78f, n2) * wetFactor;
+        for (int q = 0; q < 3; q++) c[q] *= (1.0f - 0.30f * wetFactor);
+        wetSheen = puddle * (0.28f + 0.18f * sinf(t * 7.0f + n1 * 18.0f));
+      }
+      for (int q = 0; q < 3; q++) {
+        c[q] = c[q] * (sunCol[q] * li + skyCol[q] * (0.35f + 0.65f * open) + dl[q] * (1.0f + wetSheen * 1.4f))
+             + skyCol[q] * wetSheen * 1.35f;
+      }
       if (ht > 0.05f && n1 > 0.55f) {
         float g = ht * (0.6f + 0.4f * sinf(t * 9.0f + x * 1.3f + y * 0.7f));
         c[0] += 2.4f * g; c[1] += 0.75f * g; c[2] += 0.08f * g; e = g;

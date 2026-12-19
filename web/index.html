@@ -7,26 +7,27 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#080b10" />
   <link rel="manifest" href="./manifest.json" />
-  <title>麥浪鐵甲 · GRAIN &amp; STEEL — 紀元2089純代碼體素機甲戰</title>
+  <title>麥浪鐵甲 · GRAIN &amp; STEEL — 紀元2089紅警全景變形機甲戰</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="loading">
     <div class="logo">GRAIN &amp; STEEL</div>
-    <div class="sub" id="load-title">麥浪鐵甲 · 紀元 2089 — 100% 純代碼即時體素引擎與六國程序化配樂</div>
+    <div class="sub" id="load-title">麥浪鐵甲 · 紀元 2089 — 100% 純代碼體素機甲・變形・雨雪雷暴・城鄉學園大戰場</div>
     <div class="loader-bar"><div class="loader-fill"></div></div>
-    <div class="sub" id="load-status">正在初始化 C11 體素核心與 3072×2304 全球戰區...</div>
+    <div class="sub" id="load-status">正在建構 4096×3072 全景世界、校園交通、天氣系統與六國配樂...</div>
   </div>
 
   <div id="app">
     <div id="topbar">
-      <button class="tb-btn gold" id="tb-menu" title="返回主選單">選單</button>
-      <select class="tb-sel" id="tb-map" aria-label="戰區選擇" title="切換五國戰區 [F1-F5]"></select>
+      <button class="tb-btn crimson" id="tb-menu" title="返回主選單">選單</button>
+      <select class="tb-sel" id="tb-map" aria-label="戰區選擇" title="切換六大戰區 [F1-F6]"></select>
       <select class="tb-sel" id="tb-mech" aria-label="機甲選擇" title="切換六國機甲 [1-6]"></select>
-      <button class="tb-btn lang" id="tb-lang" title="切換繁體中文 / English [L]">繁/EN</button>
+      <button class="tb-btn gold" id="tb-xform" title="機體變形：戰機 / 坦克 [F]">變形</button>
+      <button class="tb-btn" id="tb-wth" title="切換天氣：晴朗/降雨/降雪/雷暴 [V]">晴朗</button>
       <button class="tb-btn" id="tb-tod" title="切換晝夜光影 [T]">晴日</button>
-      <button class="tb-btn" id="tb-ai" title="自動戰鬥影院 AI [O]">AI觀戰</button>
-      <button class="tb-btn" id="tb-qual" title="畫質檔位">均衡</button>
+      <button class="tb-btn lang" id="tb-lang" title="切換繁體中文 / English [L]">繁/EN</button>
+      <button class="tb-btn" id="tb-ai" title="自動指揮影院 AI [O]">AI</button>
       <button class="tb-btn active" id="tb-sfx" title="開關即時合成音效">音效</button>
       <button class="tb-btn active" id="tb-bgm" title="開關六國程序化配樂 [B]">配樂</button>
       <button class="tb-btn" id="tb-touch" title="切換行動觸控搖桿">觸控</button>
@@ -36,25 +37,25 @@
 
     <div id="stage-wrap">
       <canvas id="game" width="384" height="216"></canvas>
-      <!-- Sleek Portrait Mobile Cockpit Console: One-Tap 5-Nation & 6-Mech Switcher -->
+      <!-- Sleek Portrait Mobile Red-Alert Cockpit Console -->
       <div id="mobile-deck">
         <div class="deck-group">
-          <span class="deck-hdr" id="deck-map-hdr">五大戰區</span>
+          <span class="deck-hdr" id="deck-map-hdr">六大全景戰區（4096×3072）</span>
           <div class="deck-row" id="deck-maps"></div>
         </div>
         <div class="deck-group">
-          <span class="deck-hdr" id="deck-mech-hdr">六國機甲</span>
+          <span class="deck-hdr" id="deck-mech-hdr">六國可變形機甲</span>
           <div class="deck-row" id="deck-mechs"></div>
         </div>
-        <div class="deck-tip" id="deck-tip">滑動上方戰場畫面瞄準開火 · 左搖桿移動 · 右鍵施放技能</div>
+        <div class="deck-tip" id="deck-tip">點擊右側紅警欄圖示可一鍵變形/切天氣 · 滑動戰場瞄準開火</div>
       </div>
     </div>
 
     <div id="desktop-hint">
-      WASD 移動 · 滑鼠瞄準 · 左鍵主炮 · 右鍵副武器 · 空白鍵懸停/重踏 · Shift 衝刺 · E 特殊近防 · 1-6 六國機甲 · L 繁/英 · B 配樂 · T 晝夜 · O AI觀戰
+      WASD 移動 · 滑鼠瞄準 · 左鍵開火 · 右鍵副武 · F 變形(戰機/坦克) · V 雨雪雷暴 · T 晝夜 · 1-6 機甲 · L 繁/英 · 點擊右側紅警欄亦可操控
     </div>
 
-    <button id="audio-banner">🔊 點擊螢幕任意位置開啟即時合成音效與六國戰區配樂</button>
+    <button id="audio-banner">🔊 點擊螢幕任意位置開啟即時合成雨雪雷鳴、變形音效與六國配樂</button>
 
     <!-- Mobile & Touch Dual Control Overlay -->
     <div id="touch-layer">
@@ -67,8 +68,8 @@
         <button class="act-btn" id="btn-fire">FIRE<span id="lbl-fire">主炮</span></button>
         <button class="act-btn" id="btn-msl">MSL<span id="lbl-msl">副武</span></button>
         <button class="act-btn" id="btn-fly">FLY<span id="lbl-fly">懸停</span></button>
-        <button class="act-btn" id="btn-dash">DASH<span id="lbl-dash">衝刺</span></button>
-        <button class="act-btn" id="btn-pd">PD<span id="lbl-pd">空爆</span></button>
+        <button class="act-btn" id="btn-xform">XF<span id="lbl-xform">變形</span></button>
+        <button class="act-btn" id="btn-pd">PD<span id="lbl-pd">近防</span></button>
       </div>
     </div>
   </div>

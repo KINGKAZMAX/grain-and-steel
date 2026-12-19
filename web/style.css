@@ -106,7 +106,9 @@ html, body {
   box-shadow: 0 0 10px rgba(108, 232, 255, 0.28);
 }
 .tb-btn.gold { border-color: rgba(255, 217, 106, 0.58); color: var(--gold); }
-.tb-btn.gold.active { background: rgba(140, 96, 20, 0.9); color: #fff; border-color: var(--gold); }
+.tb-btn.gold.active { background: rgba(164, 108, 18, 0.94); color: #fff; border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 217, 106, 0.35); }
+.tb-btn.crimson { border-color: rgba(225, 68, 56, 0.72); color: #ff8678; background: rgba(68, 18, 18, 0.90); }
+.tb-btn.crimson:hover { background: rgba(128, 28, 26, 0.95); color: #fff; }
 .tb-btn.lang {
   background: rgba(54, 42, 18, 0.88);
   border-color: rgba(255, 217, 106, 0.68);
@@ -165,7 +167,7 @@ canvas#game {
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
 }
-#deck-maps { grid-template-columns: repeat(5, 1fr); }
+#deck-maps { grid-template-columns: repeat(3, 1fr); }
 .deck-pill {
   appearance: none;
   -webkit-appearance: none;
@@ -382,10 +384,11 @@ body.touch-on #desktop-hint { display: none; }
   background: radial-gradient(circle at 35% 30%, rgba(72, 212, 255, 0.9), rgba(24, 102, 168, 0.86));
   border-color: rgba(175, 244, 255, 0.8);
 }
-#btn-dash {
+#btn-xform {
   right: 84px; bottom: 72px;
-  width: 52px; height: 52px;
-  background: radial-gradient(circle at 35% 30%, rgba(120, 175, 255, 0.85), rgba(45, 76, 148, 0.85));
+  width: 54px; height: 54px;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 198, 72, 0.92), rgba(166, 76, 18, 0.88));
+  border-color: rgba(255, 232, 145, 0.85);
 }
 #btn-pd {
   right: 140px; bottom: 54px;

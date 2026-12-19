@@ -109,18 +109,26 @@ static float nightFactor = 0.0f;  // 0 = day, 0.45 = dusk, 1.0 = night (drives l
 typedef enum { TOD_DAY = 0, TOD_DUSK = 1, TOD_NIGHT = 2, TOD_COUNT = 3 } TimeOfDay;
 static TimeOfDay curTod = TOD_DAY;
 
-static inline void core_set_tod(TimeOfDay tod) {
-  curTod = tod;
+typedef enum { WTH_CLEAR = 0, WTH_RAIN = 1, WTH_SNOW = 2, WTH_STORM = 3, WTH_COUNT = 4 } WeatherType;
+static WeatherType curWeather = WTH_CLEAR;
+static float wetFactor = 0.0f;       // 0 = dry, 0.72 = rain slick, 1.0 = storm drenched
+static float stormFlashK = 0.0f;     // 0..1 dramatic electric lightning flash
+static float lightningTimer = 0.0f;  // countdown to next lightning bolt
+static float thunderDelay = -1.0f;   // realistic speed-of-sound thunderclap delay
+static float lightningSX = 240.0f, lightningSY = 120.0f;
+static uint32_t lightningSeed = 1u;
+
+static inline void core_apply_atmosphere(void) {
   float E = 48.0f * PI / 180.0f;
   SY = sinf(E); SZ = cosf(E); CY = cosf(E); CZ = sinf(E);
   VIEW = v3(0, cosf(E), sinf(E));
-  if (tod == TOD_DAY) {
+  if (curTod == TOD_DAY) {
     SUN = vnorm(v3(-0.50f, -0.36f, 0.79f));
     sunCol[0] = 1.18f; sunCol[1] = 1.05f; sunCol[2] = 0.86f;
     skyCol[0] = 0.20f; skyCol[1] = 0.27f; skyCol[2] = 0.40f;
     bounceCol[0] = 0.30f; bounceCol[1] = 0.22f; bounceCol[2] = 0.08f;
     cloudDim = 0.36f; nightFactor = 0.0f;
-  } else if (tod == TOD_DUSK) {
+  } else if (curTod == TOD_DUSK) {
     SUN = vnorm(v3(-0.74f, -0.30f, 0.60f));
     sunCol[0] = 1.38f; sunCol[1] = 0.64f; sunCol[2] = 0.30f;
     skyCol[0] = 0.24f; skyCol[1] = 0.16f; skyCol[2] = 0.30f;
@@ -133,9 +141,44 @@ static inline void core_set_tod(TimeOfDay tod) {
     bounceCol[0] = 0.035f; bounceCol[1] = 0.045f; bounceCol[2] = 0.08f;
     cloudDim = 0.42f; nightFactor = 1.0f;
   }
+  wetFactor = 0.0f;
+  if (curWeather == WTH_RAIN) {
+    sunCol[0] *= 0.60f; sunCol[1] *= 0.66f; sunCol[2] *= 0.76f;
+    skyCol[0] *= 0.82f; skyCol[1] *= 0.90f; skyCol[2] *= 1.06f;
+    bounceCol[0] *= 0.65f; bounceCol[1] *= 0.72f; bounceCol[2] *= 0.85f;
+    cloudDim = minf(cloudDim + 0.18f, 0.72f);
+    nightFactor = maxf(nightFactor, 0.38f);
+    wetFactor = 0.75f;
+  } else if (curWeather == WTH_SNOW) {
+    sunCol[0] *= 0.76f; sunCol[1] *= 0.82f; sunCol[2] *= 0.92f;
+    skyCol[0] = skyCol[0] * 0.90f + 0.055f;
+    skyCol[1] = skyCol[1] * 0.95f + 0.070f;
+    skyCol[2] = skyCol[2] * 1.05f + 0.095f;
+    cloudDim = minf(cloudDim + 0.22f, 0.78f);
+    wetFactor = 0.12f;
+  } else if (curWeather == WTH_STORM) {
+    sunCol[0] *= 0.36f; sunCol[1] *= 0.44f; sunCol[2] *= 0.58f;
+    skyCol[0] *= 0.58f; skyCol[1] *= 0.68f; skyCol[2] *= 0.90f;
+    bounceCol[0] *= 0.45f; bounceCol[1] *= 0.52f; bounceCol[2] *= 0.70f;
+    cloudDim = 0.76f;
+    nightFactor = maxf(nightFactor, 0.68f); // headlights, streetlamps & windows turn on in storms!
+    wetFactor = 1.0f;
+  }
   HALFV = vnorm(vadd(SUN, VIEW));
   LGX = SUN.x / SUN.z; LGY = SUN.y / SUN.z;
   lsx = SUN.x; lsy = SUN.y * SY - SUN.z * SZ; lsz = vdot(SUN, VIEW);
+}
+
+static inline void core_set_tod(TimeOfDay tod) {
+  curTod = tod;
+  core_apply_atmosphere();
+}
+
+static inline void core_set_weather(WeatherType w) {
+  curWeather = (WeatherType)(((int)w % WTH_COUNT + WTH_COUNT) % WTH_COUNT);
+  if (curWeather == WTH_STORM) lightningTimer = 0.65f;
+  else { stormFlashK = 0.0f; thunderDelay = -1.0f; }
+  core_apply_atmosphere();
 }
 
 // ---------------------------------------------------------------- frame buffers

@@ -32,12 +32,19 @@ typedef struct {
   int jumpHold;
   int dashPress;
   int pdPress;            // point-defense / heat vent
+  int transformPress;     // F key: real-time 18-part Jet Fighter / Siege Tank transformation!
   float mouseSX, mouseSY; // aim cursor in canvas coords
 } PlayerInput;
 
 // ---- Entities
 #define MAX_SOL 56
 static Soldier soldiers[MAX_SOL];
+
+#define MAX_CIV 44
+static Civilian civilians[MAX_CIV];
+
+#define MAX_TRAFFIC 26
+static TrafficVeh traffic[MAX_TRAFFIC];
 
 typedef struct {
   int alive, burnt, kind; // 0 = APC, 1 = Main Battle Tank
@@ -75,6 +82,8 @@ typedef struct {
   float x, y, vx, vy, alt, vz;
   float yaw, torsoYaw, walkPhase, lastFootHalf;
   float crouchK, airK, wingK, pitchS, rollS, recoil, flash;
+  int altMode;            // 0 = Biped Mech, 1 = Transformed (Jet Fighter or Siege Tank!)
+  float transformK;       // 0.0..1.0 smooth articulated transformation interpolation!
   float hp, maxHp;
   float energy, maxEnergy;
   float heat;
@@ -192,6 +201,62 @@ static void spawn_emech(ChassisType ch, float x, float y, int bossTag) {
   }
 }
 
+static void spawn_civilian(int kind, float x, float y) {
+  for (int i = 0; i < MAX_CIV; i++) if (!civilians[i].active) {
+    Civilian *c = &civilians[i];
+    memset(c, 0, sizeof *c);
+    c->active = 1; c->kind = kind;
+    c->x = c->homeX = x; c->y = c->homeY = y;
+    c->tgtX = x + frands() * 90.0f; c->tgtY = y + frands() * 90.0f;
+    c->yaw = frand() * TAU;
+    c->speed = 16.0f + frand() * 8.0f;
+    c->umbrella = (frand() < 0.85f) ? (1 + (i & 1)) : 0;
+    return;
+  }
+}
+
+static void spawn_traffic(int kind, int var, int axis, float dir, float lane, float minP, float maxP, float startP) {
+  for (int i = 0; i < MAX_TRAFFIC; i++) if (!traffic[i].active) {
+    TrafficVeh *v = &traffic[i];
+    memset(v, 0, sizeof *v);
+    v->active = 1; v->kind = kind; v->var = var; v->axis = axis; v->dir = dir;
+    v->lane = lane; v->minP = minP; v->maxP = maxP;
+    v->x = axis ? lane : startP;
+    v->y = axis ? startP : lane;
+    v->yaw = axis ? (dir > 0 ? 1.5708f : -1.5708f) : (dir > 0 ? 0.0f : PI);
+    v->maxSpeed = (kind == TVEH_SEDAN) ? 72.0f : (kind == TVEH_PICKUP ? 58.0f : (kind == TVEH_BUS ? 48.0f : 44.0f));
+    v->speed = v->maxSpeed;
+    v->hp = (kind == TVEH_BUS || kind == TVEH_TRUCK) ? 65.0f : 40.0f;
+    return;
+  }
+}
+
+static void player_toggle_transform(void) {
+  g_pl.altMode = !g_pl.altMode;
+  int af = CHASSIS_SPECS[g_pl.ch].altForm;
+  if (g_pl.altMode) {
+    game_toast_id(af == 0 ? STR_TOAST_FORM_JET : STR_TOAST_FORM_TANK, 2.4f);
+    play_sfx_3d(SFX_TRANSFORM, g_pl.x, g_pl.y, 0.90f, af == 0 ? 1.15f : 0.82f);
+  } else {
+    game_toast_id(STR_TOAST_FORM_MECH, 2.0f);
+    play_sfx_3d(SFX_TRANSFORM, g_pl.x, g_pl.y, 0.85f, 1.0f);
+  }
+  fx_sparks(v3(g_pl.x, g_pl.y, g_pl.alt + 18.0f), v3(0, 0, 0.5f), 14, 75.0f);
+  shakeAmp = maxf(shakeAmp, 2.2f);
+}
+
+static const MapId MISSION_TO_MAP[6] = {
+  MAP_GRAND, MAP_HARVEST, MAP_CROSSING, MAP_SKYLINE, MAP_OASIS, MAP_FOUNDRY
+};
+static inline MapId map_for_mission(int m) {
+  if (m < 0 || m >= 6) return MAP_GRAND;
+  return MISSION_TO_MAP[m];
+}
+static inline int mission_for_map(MapId map) {
+  for (int i = 0; i < 6; i++) if (MISSION_TO_MAP[i] == map) return i;
+  return 0;
+}
+
 // ---------------------------------------------------------------- 6 Playable National Mechs
 static void player_set_chassis(ChassisType ch) {
   if ((int)ch < 0 || (int)ch >= 6) ch = CHASSIS_VANGUARD;
@@ -222,328 +287,443 @@ static float player_move_speed(ChassisType ch) {
   }
 }
 
-// ---------------------------------------------------------------- 5 Massive 3072x2304 National Maps!
+// ---------------------------------------------------------------- 6 Massive 4096x3072 Living Mega-Maps!
 static void populate_map_environment(MapId map) {
   nTrees = 0; nProps = 0; scareHat = 1;
   scareBend[0] = scareBend[1] = scareVel[0] = scareVel[1] = 0.0f;
   buildings_clear();
+  memset(civilians, 0, sizeof civilians);
+  memset(traffic, 0, sizeof traffic);
 
-  if (map == MAP_HARVEST) {
-    // Eastern Commonwealth: Vast Golden Wheat Frontier, Farm Village, Barns, Silos, Poplars, Twin Bridges!
-    add_building(BSTYLE_BARN, 700, 825, 0);
-    add_building(BSTYLE_SILO, 765, 815, 0);
-    add_building(BSTYLE_BARN, 2320, 1080, 0);
-    add_building(BSTYLE_SILO, 2380, 1070, 0);
-    add_building(BSTYLE_WAREHOUSE, 2240, 1490, 0);
-    for (int i = 0; i < 42; i++) {
-      float u = 90.0f + i * 70.0f + (rnd01(hash32(i * 13 + 1)) - 0.5f) * 20.0f;
-      float v = 216.0f + (rnd01(hash32(i * 29 + 7)) - 0.5f) * 8.0f + 7.0f * sinf(u * 0.009f);
-      float tx, ty; unlayout(u, v, &tx, &ty);
-      if (tx > 70 && tx < WX - 70 && ty > 70 && ty < WYD - 70 && world_gtype(tx, ty) != T_WATER) {
-        add_tree(tx, ty, 0.98f + 0.25f * rnd01(hash32(i * 71 + 3)), 0, i % 3);
-      }
+  if (map == MAP_GRAND) {
+    // STARFIELD GRAND CORRIDOR (4096x3072): Seamless City + School Campus + Countryside Village!
+    // --- Mission Radar Objectives across City & Industrial North-East
+    add_building(BSTYLE_RADAR,     2350,  860, 1);
+    add_building(BSTYLE_RADAR,     3100,  860, 1);
+    add_building(BSTYLE_RADAR,     3100, 1500, 1);
+
+    // --- SCHOOL CAMPUS (Center-West: Clock-Tower Main Hall + Classroom Wings + Flagpole + Track & Soccer Goals!)
+    add_building(BSTYLE_SCHOOL,    1150, 1360, 0);
+    add_building(BSTYLE_SCHOOL,    1150, 1660, 0);
+    add_prop(PROP_FLAGPOLE, 1280, 1510, 0.0f, 0);
+    add_prop(PROP_GOAL,     1468, 1530, 1.57f, 0);
+    add_prop(PROP_GOAL,     1652, 1530, -1.57f, 0);
+    add_prop(PROP_CAR,      1275, 1785, 0.0f, 1); // parked teacher sedan near school gate
+
+    // --- COUNTRYSIDE VILLAGE & FARMSTEAD (South y=1940..2300: Cottages w/ smoking chimneys, Barns, Silos, Scarecrow!)
+    add_building(BSTYLE_COTTAGE,   1160, 2020, 0);
+    add_building(BSTYLE_COTTAGE,   1360, 2040, 0);
+    add_building(BSTYLE_COTTAGE,   1580, 2010, 0);
+    add_building(BSTYLE_COTTAGE,   1260, 2210, 0);
+    add_building(BSTYLE_COTTAGE,   1490, 2220, 0);
+    add_building(BSTYLE_COTTAGE,   1710, 2090, 0);
+    add_building(BSTYLE_BARN,      2260, 2060, 0);
+    add_building(BSTYLE_SILO,      2345, 2050, 0);
+    add_building(BSTYLE_BARN,      2480, 2140, 0);
+    add_building(BSTYLE_COTTAGE,   2200, 2200, 0);
+    add_prop(PROP_HAY,     1830, 2020, 0.3f, 0);
+    add_prop(PROP_HAY,     1865, 2045, 1.1f, 0);
+    add_prop(PROP_HAY,     2080, 2140, 0.6f, 0);
+    add_prop(PROP_SCARE,   1790, 2240, 1.0f, 0);
+    add_prop(PROP_TRACTOR, 2150, 2190, 0.2f, 0);
+
+    // --- MODERN METROPOLIS (North & East: Skyscrapers, Apartments, Warehouses & Central Park Fountain!)
+    add_building(BSTYLE_TOWER,     2140,  860, 0);
+    add_building(BSTYLE_APARTMENT, 2550,  860, 0);
+    add_building(BSTYLE_TOWER,     2920,  860, 0);
+    add_building(BSTYLE_TOWER,     3280,  860, 0);
+    add_building(BSTYLE_APARTMENT, 1650,  860, 0);
+    add_building(BSTYLE_TOWER,     1380,  860, 0);
+    add_building(BSTYLE_WAREHOUSE, 1080,  860, 0);
+    add_building(BSTYLE_TOWER,     2140,  360, 0);
+    add_building(BSTYLE_TOWER,     2550,  360, 0);
+    add_building(BSTYLE_APARTMENT, 2920,  360, 0);
+    add_building(BSTYLE_TOWER,     3280,  360, 0);
+    add_building(BSTYLE_TOWER,     2920, 1360, 0);
+    add_building(BSTYLE_APARTMENT, 2920, 1650, 0);
+    add_building(BSTYLE_TOWER,     3280, 1360, 0);
+    add_building(BSTYLE_APARTMENT, 3280, 1650, 0);
+    add_building(BSTYLE_WAREHOUSE, 3620, 1360, 0);
+    add_building(BSTYLE_TOWER,     3620,  860, 0);
+
+    add_prop(PROP_FOUNTAIN, 2350, 1495, 0.0f, 0);
+
+    // Trees framing campus, park, avenues & countryside creek
+    for (int i = 0; i < 14; i++) {
+      add_tree(960.0f + i * 68.0f, 1205.0f, 0.95f + 0.15f * (i & 1), 1, i % 2);
+      add_tree(960.0f + i * 68.0f, 1805.0f, 0.95f + 0.15f * ((i + 1) & 1), 1, (i + 1) % 2);
+    }
+    for (int i = 0; i < 16; i++) {
+      float a = i * (TAU / 16.0f);
+      add_tree(2350.0f + cosf(a) * 190.0f, 1495.0f + sinf(a) * 145.0f, 0.98f + 0.18f * (i & 1), i & 1, i % 3);
+    }
+    for (int i = 0; i < 24; i++) {
+      float x = 520.0f + i * 135.0f;
+      if (fabsf(x - 1960.0f) < 60.0f || fabsf(x - 860.0f) < 50.0f) continue;
+      float cy = 2480.0f + 56.0f * sinf(x * 0.0032f + 0.6f);
+      add_tree(x, cy - 72.0f, 1.0f + 0.2f * (i & 1), 0, i % 3);
+      add_tree(x + 42.0f, cy + 74.0f, 0.95f + 0.2f * ((i + 1) & 1), 0, (i + 1) % 3);
+    }
+    // Streetlights along Grand Avenues
+    for (int i = 0; i < 10; i++) {
+      add_prop(PROP_LAMP, 1916.0f, 400.0f + i * 175.0f, 0.0f, 0);
+      add_prop(PROP_LAMP, 2004.0f, 400.0f + i * 175.0f, PI, 0);
     }
     for (int i = 0; i < 14; i++) {
-      float ty = 200.0f + i * 142.0f;
-      float tx = harvest_creek_x(ty) + ((i & 1) ? 52.0f : -52.0f);
+      float x = 960.0f + i * 195.0f;
+      if (fabsf(x - 1960.0f) > 55.0f && fabsf(x - 2740.0f) > 55.0f) {
+        add_prop(PROP_LAMP, x, 1098.0f, 1.57f, 0);
+        add_prop(PROP_LAMP, x, 1820.0f, 1.57f, 0);
+      }
+    }
+
+    // --- LIVING HUMANS: Students on Campus, Commuters in City, Farmers in Village!
+    for (int i = 0; i < 14; i++)
+      spawn_civilian(0, 1240.0f + (i % 5) * 95.0f, 1340.0f + (i / 5) * 145.0f); // School Students!
+    for (int i = 0; i < 14; i++)
+      spawn_civilian(1, 2010.0f + (i % 5) * 240.0f, 1090.0f + (i / 5) * 280.0f); // City Commuters!
+    for (int i = 0; i < 12; i++)
+      spawn_civilian(2, 1180.0f + (i % 4) * 220.0f, 1970.0f + (i / 4) * 140.0f); // Village Farmers!
+
+    // --- TWO-WAY MOVING ROAD TRAFFIC: Yellow School Buses, Taxis, Sedans, Trucks & Farm Pickups!
+    // Horizontal Avenue y=1860 (between School & Village!)
+    spawn_traffic(TVEH_BUS,    0, 0,  1.0f, 1874.0f, 520, 3600, 1280);
+    spawn_traffic(TVEH_SEDAN,  0, 0,  1.0f, 1874.0f, 520, 3600, 2120);
+    spawn_traffic(TVEH_PICKUP, 0, 0,  1.0f, 1874.0f, 520, 3600, 2950);
+    spawn_traffic(TVEH_BUS,    0, 0, -1.0f, 1846.0f, 520, 3600, 1820);
+    spawn_traffic(TVEH_SEDAN,  1, 0, -1.0f, 1846.0f, 520, 3600, 2580);
+    spawn_traffic(TVEH_TRUCK,  0, 0, -1.0f, 1846.0f, 520, 3600, 3340);
+    // Horizontal City Boulevard y=1140 (between School & Downtown!)
+    spawn_traffic(TVEH_SEDAN,  0, 0,  1.0f, 1154.0f, 520, 3680, 1120);
+    spawn_traffic(TVEH_TRUCK,  0, 0,  1.0f, 1154.0f, 520, 3680, 2240);
+    spawn_traffic(TVEH_BUS,    0, 0, -1.0f, 1126.0f, 520, 3680, 1680);
+    spawn_traffic(TVEH_SEDAN,  2, 0, -1.0f, 1126.0f, 520, 3680, 2860);
+    // Vertical Central Avenue x=1960 (connecting City -> Campus -> Village Bridge!)
+    spawn_traffic(TVEH_BUS,    0, 1,  1.0f, 1946.0f, 260, 2820, 1260);
+    spawn_traffic(TVEH_SEDAN,  0, 1,  1.0f, 1946.0f, 260, 2820, 1780);
+    spawn_traffic(TVEH_PICKUP, 0, 1,  1.0f, 1946.0f, 260, 2820, 2320);
+    spawn_traffic(TVEH_SEDAN,  1, 1, -1.0f, 1974.0f, 260, 2820, 920);
+    spawn_traffic(TVEH_TRUCK,  0, 1, -1.0f, 1974.0f, 260, 2820, 1580);
+    spawn_traffic(TVEH_SEDAN,  2, 1, -1.0f, 1974.0f, 260, 2820, 2140);
+    // Vertical Metropolis Avenue x=2740
+    spawn_traffic(TVEH_SEDAN,  0, 1,  1.0f, 2726.0f, 260, 1840, 740);
+    spawn_traffic(TVEH_TRUCK,  0, 1, -1.0f, 2754.0f, 260, 1840, 1460);
+    // Northern Highway y=580
+    spawn_traffic(TVEH_TRUCK,  0, 0,  1.0f, 594.0f, 700, 3650, 1900);
+    spawn_traffic(TVEH_SEDAN,  1, 0, -1.0f, 566.0f, 700, 3650, 2900);
+  } else if (map == MAP_HARVEST) {
+    // Eastern Commonwealth: Vast 4096x3072 Golden Wheat Frontier, Farm Village Cottages, Barns & Silos!
+    add_building(BSTYLE_BARN,     1020, 1080, 0);
+    add_building(BSTYLE_SILO,     1095, 1070, 0);
+    add_building(BSTYLE_COTTAGE,  1220, 1110, 0);
+    add_building(BSTYLE_COTTAGE,  1340, 1140, 0);
+    add_building(BSTYLE_BARN,     3020, 1440, 0);
+    add_building(BSTYLE_SILO,     3100, 1430, 0);
+    add_building(BSTYLE_COTTAGE,  2880, 1520, 0);
+    add_building(BSTYLE_WAREHOUSE,2940, 1960, 0);
+    for (int i = 0; i < 48; i++) {
+      float u = 100.0f + i * 80.0f + (rnd01(hash32(i * 13 + 1)) - 0.5f) * 20.0f;
+      float v = 396.0f + (rnd01(hash32(i * 29 + 7)) - 0.5f) * 8.0f + 7.0f * sinf(u * 0.008f);
+      float tx, ty; unlayout(u, v, &tx, &ty);
+      if (tx > 80 && tx < WX - 80 && ty > 80 && ty < WYD - 80 && world_gtype(tx, ty) != T_WATER)
+        add_tree(tx, ty, 0.98f + 0.25f * rnd01(hash32(i * 71 + 3)), 0, i % 3);
+    }
+    for (int i = 0; i < 16; i++) {
+      float ty = 260.0f + i * 165.0f;
+      float tx = harvest_creek_x(ty) + ((i & 1) ? 58.0f : -58.0f);
       if (tx > 80 && tx < WX - 80 && world_gtype(tx, ty) != T_ROAD && world_gtype(tx, ty) != T_BRIDGE)
         add_tree(tx, ty, 0.95f + 0.2f * (i & 1), 1, i % 2);
     }
-    for (int i = 0; i < 10; i++) {
-      float u = 160.0f + i * 275.0f, px, py;
-      unlayout(u, 261.0f + 7.0f * sinf(u * 0.009f), &px, &py);
-      if (px > 60 && px < WX - 60 && py > 60 && py < WYD - 60 && world_gtype(px, py) != T_WATER)
+    for (int i = 0; i < 12; i++) {
+      float u = 180.0f + i * 310.0f, px, py;
+      unlayout(u, 444.0f + 7.0f * sinf(u * 0.008f), &px, &py);
+      if (px > 70 && px < WX - 70 && py > 70 && py < WYD - 70 && world_gtype(px, py) != T_WATER)
         add_prop(PROP_POLE, px, py, 1.763f, 0);
     }
-    add_prop(PROP_HAY, 1180, 1180, 0.2f, 0);
-    add_prop(PROP_HAY, 1210, 1200, 1.1f, 0);
-    add_prop(PROP_HAY, 1680, 1340, 0.6f, 0);
-    add_prop(PROP_HAY, 1520, 1490, 0.9f, 0);
-    add_prop(PROP_SCARE, 1380, 1270, 1.2f, 0);
-    float tu = 1480.0f, trx, try_; unlayout(tu, 242.0f + 7.0f * sinf(tu * 0.009f), &trx, &try_);
-    add_prop(PROP_TRACTOR, trx, try_, PI + 0.192f, 0);
-    add_prop(PROP_TRACTOR, 1820, 1525, 0.15f, 0);
+    add_prop(PROP_HAY, 1520, 1540, 0.2f, 0);
+    add_prop(PROP_HAY, 1560, 1565, 1.1f, 0);
+    add_prop(PROP_HAY, 2120, 1740, 0.6f, 0);
+    add_prop(PROP_SCARE, 1820, 1660, 1.2f, 0);
+    add_prop(PROP_TRACTOR, 2240, 2020, 0.15f, 0);
+    for (int i = 0; i < 12; i++) spawn_civilian(2, 1140.0f + (i % 4) * 140.0f, 1180.0f + (i / 4) * 160.0f);
+    spawn_traffic(TVEH_PICKUP, 0, 0,  1.0f, 2040.0f, 360, 3700, 1400);
+    spawn_traffic(TVEH_PICKUP, 0, 0, -1.0f, 2040.0f, 360, 3700, 2700);
   } else if (map == MAP_CROSSING) {
-    // Nordic Iron Empire: 3 River Bridges + Fortified North Suburbs + 2 Radar Towers!
-    add_building(BSTYLE_RADAR,     1160, 620, 1);
-    add_building(BSTYLE_RADAR,     1910, 620, 1);
-    add_building(BSTYLE_TOWER,     1380, 320, 0);
-    add_building(BSTYLE_TOWER,     1690, 320, 0);
-    add_building(BSTYLE_APARTMENT,  990, 620, 0);
-    add_building(BSTYLE_APARTMENT, 2080, 620, 0);
-    add_building(BSTYLE_WAREHOUSE, 1260, 740, 0);
-    add_building(BSTYLE_WAREHOUSE, 1810, 740, 0);
-    add_building(BSTYLE_FOUNDRY,    680, 620, 0);
-    add_building(BSTYLE_FOUNDRY,   2390, 620, 0);
-    // South bank farms
-    add_building(BSTYLE_BARN,      1180, 1520, 0);
-    add_building(BSTYLE_SILO,      1245, 1510, 0);
-    add_prop(PROP_HAY, 1360, 1560, 0.5f, 0);
-    add_prop(PROP_HAY, 1740, 1540, 1.3f, 0);
-    add_prop(PROP_SCARE, 1435, 1460, 0.9f, 0);
-    add_prop(PROP_TRACTOR, 1340, 1610, 0.1f, 0);
-    for (int i = 0; i < 8; i++) {
-      float y = 340.0f + i * 195.0f;
-      if (fabsf(y - crossing_river_y(1536.0f)) > 75.0f) {
-        add_prop(PROP_LAMP, 1488.0f, y, 0.0f, 0);
-        add_prop(PROP_LAMP, 1584.0f, y, PI, 0);
+    // Nordic Iron Empire (4096x3072): 3 River Bridges + Town School & Suburbs + 2 Radar Towers!
+    add_building(BSTYLE_RADAR,     1540,  820, 1);
+    add_building(BSTYLE_RADAR,     2560,  820, 1);
+    add_building(BSTYLE_SCHOOL,    1340,  850, 0);
+    add_prop(PROP_FLAGPOLE,        1420,  850, 0.0f, 0);
+    add_building(BSTYLE_TOWER,     1840,  420, 0);
+    add_building(BSTYLE_TOWER,     2260,  420, 0);
+    add_building(BSTYLE_APARTMENT, 2760,  820, 0);
+    add_building(BSTYLE_WAREHOUSE, 1720,  980, 0);
+    add_building(BSTYLE_WAREHOUSE, 2380,  980, 0);
+    add_building(BSTYLE_FOUNDRY,    920,  820, 0);
+    add_building(BSTYLE_FOUNDRY,   3160,  820, 0);
+    add_building(BSTYLE_BARN,      1560, 1980, 0);
+    add_building(BSTYLE_COTTAGE,   1710, 1960, 0);
+    add_building(BSTYLE_SILO,      1640, 1970, 0);
+    add_prop(PROP_HAY, 1820, 2040, 0.5f, 0);
+    add_prop(PROP_SCARE, 1880, 1920, 0.9f, 0);
+    for (int i = 0; i < 10; i++) {
+      float y = 420.0f + i * 210.0f;
+      if (fabsf(y - crossing_river_y(2048.0f)) > 82.0f) {
+        add_prop(PROP_LAMP, 1998.0f, y, 0.0f, 0);
+        add_prop(PROP_LAMP, 2098.0f, y, PI, 0);
       }
     }
-    for (int i = 0; i < 10; i++) {
-      float x = 520.0f + i * 225.0f;
-      if (fabsf(x - 1536.0f) > 75.0f) add_prop(PROP_LAMP, x, 780.0f, 1.57f, 0);
-    }
-    add_prop(PROP_BARRICADE, 1514, 960, 0.0f, 0);
-    add_prop(PROP_BARRICADE, 1558, 960, 0.0f, 0);
-    add_prop(PROP_CAR, 1518, 1110, -1.52f, 0);
-    add_prop(PROP_CAR, 1558, 740, 1.65f, 1);
-    add_prop(PROP_CAR, 1320, 825, 0.12f, 2);
-    for (int i = 0; i < 24; i++) {
-      float x = 320.0f + i * 106.0f;
-      if (fabsf(x - 1536.0f) < 75.0f || fabsf(x - 840.0f) < 46.0f || fabsf(x - 2230.0f) < 46.0f) continue;
+    for (int i = 0; i < 28; i++) {
+      float x = 420.0f + i * 118.0f;
+      if (fabsf(x - 2048.0f) < 82.0f || fabsf(x - 1120.0f) < 52.0f || fabsf(x - 2976.0f) < 52.0f) continue;
       float ry = crossing_river_y(x);
-      add_tree(x, ry - 98.0f, 0.95f + 0.18f * (i & 1), 3, 0); // Nordic frosted pines on north bank!
-      add_tree(x + 28.0f, ry + 96.0f, 1.0f + 0.2f * ((i + 1) & 1), 0, i % 3);
+      add_tree(x, ry - 108.0f, 0.95f + 0.18f * (i & 1), 3, 0);
+      add_tree(x + 32.0f, ry + 106.0f, 1.0f + 0.2f * ((i + 1) & 1), 0, i % 3);
     }
+    for (int i = 0; i < 12; i++) spawn_civilian(i < 6 ? 0 : 1, 1480.0f + (i % 4) * 180.0f, 940.0f + (i / 4) * 90.0f);
+    spawn_traffic(TVEH_BUS,   0, 1,  1.0f, 2032.0f, 420, 2640, 1180);
+    spawn_traffic(TVEH_TRUCK, 0, 1, -1.0f, 2064.0f, 420, 2640, 1860);
+    spawn_traffic(TVEH_SEDAN, 1, 0,  1.0f, 1094.0f, 680, 3360, 1520);
+    spawn_traffic(TVEH_SEDAN, 0, 0, -1.0f, 1066.0f, 680, 3360, 2580);
   } else if (map == MAP_SKYLINE) {
-    // Neo-Pacific Metroplex: 22 Destructible City Buildings + 3 Radar Command Towers + Central Park!
-    add_building(BSTYLE_RADAR,      855,  635, 1);
-    add_building(BSTYLE_RADAR,     2215,  635, 1);
-    add_building(BSTYLE_RADAR,     2215, 1665, 1);
-
-    // Dense inner skyscraper ring framing Central Park
-    add_building(BSTYLE_TOWER,      855,  990, 0);
-    add_building(BSTYLE_APARTMENT,  855, 1290, 0);
-    add_building(BSTYLE_TOWER,     2215,  990, 0);
-    add_building(BSTYLE_APARTMENT, 2215, 1290, 0);
-    add_building(BSTYLE_TOWER,     1380,  635, 0);
-    add_building(BSTYLE_APARTMENT, 1690,  635, 0);
-    add_building(BSTYLE_APARTMENT, 1380, 1665, 0);
-    add_building(BSTYLE_TOWER,     1690, 1665, 0);
-    add_building(BSTYLE_WAREHOUSE,  855, 1665, 0);
-    // Outer metropolitan skyline blocks
-    add_building(BSTYLE_TOWER,     1030,  990, 0);
-    add_building(BSTYLE_TOWER,     2040, 1290, 0);
-    add_building(BSTYLE_TOWER,      390,  990, 0);
-    add_building(BSTYLE_APARTMENT,  390, 1290, 0);
-    add_building(BSTYLE_TOWER,     2680,  990, 0);
-    add_building(BSTYLE_APARTMENT, 2680, 1290, 0);
-    add_building(BSTYLE_TOWER,     1380,  310, 0);
-    add_building(BSTYLE_TOWER,     1690,  310, 0);
-    add_building(BSTYLE_APARTMENT, 1380, 1985, 0);
-    add_building(BSTYLE_TOWER,     1690, 1985, 0);
-
-    add_prop(PROP_FOUNTAIN, 1536, 1150, 0.0f, 0);
-    static const float ptx[16] = {1300,1360,1420,1470, 1600,1660,1720,1775, 1310,1390,1680,1765, 1450,1620,1340,1730};
-    static const float pty[16] = { 945, 975, 950, 985,  980, 950, 975, 945, 1350,1330,1330,1350, 1310,1310,1150,1150};
-    for (int i = 0; i < 16; i++) add_tree(ptx[i], pty[i], 0.95f + 0.22f * (i & 1), (i & 1), i % 3);
-
-    float lx[4] = {1146, 1234, 1838, 1926};
-    float ly[4] = { 785,  875, 1425, 1515};
+    // Neo-Pacific Metroplex (4096x3072): Dense Neon Skyscrapers + Central Park + Busy Traffic!
+    add_building(BSTYLE_RADAR,     1140,  840, 1);
+    add_building(BSTYLE_RADAR,     2950,  840, 1);
+    add_building(BSTYLE_RADAR,     2950, 2220, 1);
+    add_building(BSTYLE_TOWER,     1140, 1320, 0);
+    add_building(BSTYLE_APARTMENT, 1140, 1740, 0);
+    add_building(BSTYLE_TOWER,     2950, 1320, 0);
+    add_building(BSTYLE_APARTMENT, 2950, 1740, 0);
+    add_building(BSTYLE_TOWER,     1840,  840, 0);
+    add_building(BSTYLE_APARTMENT, 2260,  840, 0);
+    add_building(BSTYLE_APARTMENT, 1840, 2220, 0);
+    add_building(BSTYLE_TOWER,     2260, 2220, 0);
+    add_building(BSTYLE_SCHOOL,    1140, 2220, 0);
+    add_building(BSTYLE_TOWER,     1380, 1320, 0);
+    add_building(BSTYLE_TOWER,     2720, 1740, 0);
+    add_building(BSTYLE_TOWER,      520, 1320, 0);
+    add_building(BSTYLE_APARTMENT,  520, 1740, 0);
+    add_building(BSTYLE_TOWER,     3570, 1320, 0);
+    add_building(BSTYLE_APARTMENT, 3570, 1740, 0);
+    add_building(BSTYLE_TOWER,     1840,  420, 0);
+    add_building(BSTYLE_TOWER,     2260,  420, 0);
+    add_building(BSTYLE_APARTMENT, 1840, 2640, 0);
+    add_building(BSTYLE_TOWER,     2260, 2640, 0);
+    add_prop(PROP_FOUNTAIN, 2048, 1536, 0.0f, 0);
+    for (int i = 0; i < 16; i++) {
+      float a = i * (TAU / 16.0f);
+      add_tree(2048.0f + cosf(a) * 240.0f, 1536.0f + sinf(a) * 185.0f, 0.95f + 0.22f * (i & 1), (i & 1), i % 3);
+    }
+    float lx[4] = {1532, 1628, 2468, 2564};
+    float ly[4] = {1052, 1148, 1922, 2018};
     for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++)
       add_prop(PROP_LAMP, lx[i], ly[j], (i & 1) ? PI : 0.0f, 0);
-
-    add_prop(PROP_CAR, 1175, 1060, 1.57f, 0);
-    add_prop(PROP_CAR, 1205, 1230, -1.57f, 1);
-    add_prop(PROP_CAR, 1868, 1080, 1.57f, 2);
-    add_prop(PROP_CAR, 1898, 1240, -1.57f, 0);
-    add_prop(PROP_CAR, 1420, 815, 0.05f, 1);
-    add_prop(PROP_CAR, 1640, 1485, 3.10f, 2);
-    add_prop(PROP_BARRICADE, 1190, 960, 0.0f, 0);
-    add_prop(PROP_BARRICADE, 1882, 1340, 0.0f, 0);
-    add_prop(PROP_BARRICADE, 1536, 830, 1.57f, 0);
+    for (int i = 0; i < 16; i++) spawn_civilian(1, 1620.0f + (i % 4) * 290.0f, 1160.0f + (i / 4) * 260.0f);
+    spawn_traffic(TVEH_SEDAN, 0, 1,  1.0f, 1566.0f, 340, 2720, 960);
+    spawn_traffic(TVEH_BUS,   0, 1, -1.0f, 1594.0f, 340, 2720, 1820);
+    spawn_traffic(TVEH_SEDAN, 2, 1,  1.0f, 2502.0f, 340, 2720, 1280);
+    spawn_traffic(TVEH_TRUCK, 0, 1, -1.0f, 2530.0f, 340, 2720, 2100);
+    spawn_traffic(TVEH_SEDAN, 1, 0,  1.0f, 1114.0f, 480, 3600, 1780);
+    spawn_traffic(TVEH_SEDAN, 0, 0, -1.0f, 1086.0f, 480, 3600, 2650);
+    spawn_traffic(TVEH_BUS,   0, 0,  1.0f, 1984.0f, 480, 3600, 1450);
   } else if (map == MAP_OASIS) {
-    // Sunsea Desert Coalition: Turquoise Oasis Lake, Palm Groves, Sandstone Bastions, Refinery Silos & 3 Radars!
-    add_building(BSTYLE_RADAR,     970,  700, 1);
-    add_building(BSTYLE_RADAR,    2100,  700, 1);
-    add_building(BSTYLE_RADAR,    2100, 1600, 1);
-
-    add_building(BSTYLE_SANDFORT,  840,  700, 0);
-    add_building(BSTYLE_SANDFORT, 1100,  700, 0);
-    add_building(BSTYLE_SANDFORT, 1970,  700, 0);
-    add_building(BSTYLE_SANDFORT, 2230,  700, 0);
-    add_building(BSTYLE_SANDFORT, 1970, 1600, 0);
-    add_building(BSTYLE_SANDFORT, 2230, 1600, 0);
-    add_building(BSTYLE_SANDFORT, 1340,  890, 0);
-    add_building(BSTYLE_SANDFORT, 1730,  890, 0);
-    // Oil refinery storage silos
-    add_building(BSTYLE_SILO,      920, 1560, 0);
-    add_building(BSTYLE_SILO,      985, 1560, 0);
-    add_building(BSTYLE_SILO,     1050, 1560, 0);
-    add_building(BSTYLE_WAREHOUSE, 985, 1660, 0);
-
-    // Lush Date Palm Grove encircling the Oasis Lake!
-    for (int i = 0; i < 28; i++) {
-      float a = i * (TAU / 28.0f);
-      float px = 1536.0f + cosf(a) * (245.0f + (i % 3) * 32.0f);
-      float py = 1150.0f + sinf(a) * (165.0f + (i % 3) * 24.0f);
-      if (fabsf(px - 1536.0f) < 42.0f || fabsf(py - 1150.0f) < 42.0f) continue;
-      add_tree(px, py, 0.95f + 0.25f * (i & 1), 2, 0); // Desert Palm!
-    }
-    for (int i = 0; i < 8; i++) {
-      add_prop(PROP_LAMP, 1495.0f, 640.0f + i * 150.0f, 0.0f, 0);
-      add_prop(PROP_LAMP, 1577.0f, 640.0f + i * 150.0f, PI, 0);
-    }
-    add_prop(PROP_BARRICADE, 1518, 920, 0.0f, 0);
-    add_prop(PROP_BARRICADE, 1554, 920, 0.0f, 0);
-    add_prop(PROP_CAR, 1518, 1280, -1.57f, 1);
-    add_prop(PROP_CAR, 1340, 1140, 0.1f, 2);
-  } else {
-    // MAP_FOUNDRY: Red Foundry Republic — Snow Steppe, Frosted Winter Wheat, Slate Canal & Heavy Steel Mills!
-    add_building(BSTYLE_RADAR,    1024,  580, 1);
-    add_building(BSTYLE_RADAR,    1536,  520, 1);
-    add_building(BSTYLE_RADAR,    2048,  580, 1);
-
-    add_building(BSTYLE_FOUNDRY,   840,  860, 0);
-    add_building(BSTYLE_FOUNDRY,  1260,  860, 0);
-    add_building(BSTYLE_FOUNDRY,  1810,  860, 0);
-    add_building(BSTYLE_FOUNDRY,  2230,  860, 0);
-    add_building(BSTYLE_FOUNDRY,  1260,  580, 0);
-    add_building(BSTYLE_FOUNDRY,  1810,  580, 0);
-    add_building(BSTYLE_SILO,     1440,  860, 0);
-    add_building(BSTYLE_SILO,     1630,  860, 0);
-    add_building(BSTYLE_WAREHOUSE, 840,  580, 0);
-    add_building(BSTYLE_WAREHOUSE,2230,  580, 0);
-    // Frosted Pine forests lining the snow plains!
-    for (int i = 0; i < 36; i++) {
-      float rx = 240.0f + rnd01(hash32(i * 97 + 13)) * (WX - 480.0f);
-      float ry = (i < 18) ? (1250.0f + rnd01(hash32(i * 53 + 7)) * 750.0f)
-                          : (180.0f  + rnd01(hash32(i * 67 + 19)) * 240.0f);
-      int ty = world_gtype(rx, ry);
-      if (ty == T_SNOW) add_tree(rx, ry, 0.95f + 0.28f * (i & 1), 3, 0);
+    // Sunsea Desert Coalition (4096x3072): Oasis Lake, Date Palms, Sandstone Bastions & Desert Convoy Traffic!
+    add_building(BSTYLE_RADAR,    1280,  930, 1);
+    add_building(BSTYLE_RADAR,    2810,  930, 1);
+    add_building(BSTYLE_RADAR,    2810, 2140, 1);
+    add_building(BSTYLE_SANDFORT, 1120,  930, 0);
+    add_building(BSTYLE_SANDFORT, 1440,  930, 0);
+    add_building(BSTYLE_SANDFORT, 2650,  930, 0);
+    add_building(BSTYLE_SANDFORT, 2970,  930, 0);
+    add_building(BSTYLE_SANDFORT, 2650, 2140, 0);
+    add_building(BSTYLE_SANDFORT, 2970, 2140, 0);
+    add_building(BSTYLE_SANDFORT, 1780, 1180, 0);
+    add_building(BSTYLE_SANDFORT, 2320, 1180, 0);
+    add_building(BSTYLE_SILO,     1220, 2080, 0);
+    add_building(BSTYLE_SILO,     1300, 2080, 0);
+    add_building(BSTYLE_SILO,     1380, 2080, 0);
+    add_building(BSTYLE_WAREHOUSE,1300, 2200, 0);
+    for (int i = 0; i < 32; i++) {
+      float a = i * (TAU / 32.0f);
+      float px = 2048.0f + cosf(a) * (325.0f + (i % 3) * 40.0f);
+      float py = 1536.0f + sinf(a) * (220.0f + (i % 3) * 30.0f);
+      if (fabsf(px - 2048.0f) < 48.0f || fabsf(py - 1536.0f) < 48.0f) continue;
+      add_tree(px, py, 0.95f + 0.25f * (i & 1), 2, 0);
     }
     for (int i = 0; i < 10; i++) {
-      float x = 760.0f + i * 172.0f;
-      if (fabsf(x - 1536.0f) > 55.0f) add_prop(PROP_LAMP, x, 755.0f, 1.57f, 0);
+      add_prop(PROP_LAMP, 2002.0f, 820.0f + i * 165.0f, 0.0f, 0);
+      add_prop(PROP_LAMP, 2094.0f, 820.0f + i * 165.0f, PI, 0);
     }
-    add_prop(PROP_BARRICADE, 1516, 1020, 0.0f, 0);
-    add_prop(PROP_BARRICADE, 1556, 1020, 0.0f, 0);
-    add_prop(PROP_CAR, 1520, 1340, -1.57f, 0);
-    add_prop(PROP_TRACTOR, 1280, 1480, 0.3f, 0);
+    for (int i = 0; i < 10; i++) spawn_civilian(2, 1820.0f + (i % 5) * 110.0f, 1680.0f + (i / 5) * 110.0f);
+    spawn_traffic(TVEH_TRUCK,  0, 1,  1.0f, 2034.0f, 420, 2650, 1180);
+    spawn_traffic(TVEH_PICKUP, 0, 1, -1.0f, 2062.0f, 420, 2650, 1980);
+    spawn_traffic(TVEH_TRUCK,  0, 0,  1.0f, 1550.0f, 480, 3600, 1540);
+  } else {
+    // MAP_FOUNDRY: Red Foundry Republic (4096x3072) — Winter Blizzard, Snow Pines, Steel Mills & Supply Trucks!
+    add_building(BSTYLE_RADAR,    1360,  770, 1);
+    add_building(BSTYLE_RADAR,    2048,  690, 1);
+    add_building(BSTYLE_RADAR,    2736,  770, 1);
+    add_building(BSTYLE_FOUNDRY,  1120, 1140, 0);
+    add_building(BSTYLE_FOUNDRY,  1680, 1140, 0);
+    add_building(BSTYLE_FOUNDRY,  2410, 1140, 0);
+    add_building(BSTYLE_FOUNDRY,  2970, 1140, 0);
+    add_building(BSTYLE_FOUNDRY,  1680,  770, 0);
+    add_building(BSTYLE_FOUNDRY,  2410,  770, 0);
+    add_building(BSTYLE_SILO,     1920, 1140, 0);
+    add_building(BSTYLE_SILO,     2175, 1140, 0);
+    add_building(BSTYLE_WAREHOUSE,1120,  770, 0);
+    add_building(BSTYLE_WAREHOUSE,2970,  770, 0);
+    add_building(BSTYLE_COTTAGE,  1620, 1940, 0);
+    add_building(BSTYLE_COTTAGE,  1810, 1960, 0);
+    for (int i = 0; i < 46; i++) {
+      float rx = 260.0f + rnd01(hash32(i * 97 + 13)) * (WX - 520.0f);
+      float ry = (i < 24) ? (1660.0f + rnd01(hash32(i * 53 + 7)) * 1000.0f)
+                          : (200.0f  + rnd01(hash32(i * 67 + 19)) * 320.0f);
+      if (world_gtype(rx, ry) == T_SNOW) add_tree(rx, ry, 0.95f + 0.28f * (i & 1), 3, 0);
+    }
+    for (int i = 0; i < 12; i++) {
+      float x = 980.0f + i * 195.0f;
+      if (fabsf(x - 2048.0f) > 60.0f) add_prop(PROP_LAMP, x, 995.0f, 1.57f, 0);
+    }
+    for (int i = 0; i < 10; i++) spawn_civilian(1, 1580.0f + (i % 5) * 140.0f, 1890.0f + (i / 5) * 110.0f);
+    spawn_traffic(TVEH_TRUCK, 0, 1,  1.0f, 2034.0f, 520, 2680, 1280);
+    spawn_traffic(TVEH_BUS,   0, 1, -1.0f, 2062.0f, 520, 2680, 1960);
+    spawn_traffic(TVEH_TRUCK, 0, 0,  1.0f,  974.0f, 920, 3160, 1600);
   }
 }
 
 static void spawn_mission_wave(int mission, int wave) {
-  if (mission == 0) { // Eastern Commonwealth (Wheat Frontier)
+  MapId map = map_for_mission(mission);
+  if (map == MAP_GRAND) {
     if (wave == 1) {
-      spawn_squad(1620, 1050, 6, 1, 1420, 1180);
-      spawn_squad(1760, 1220, 5, 1, 1500, 1240);
-      spawn_vehicle(0, 1780, 1120, PI);
+      spawn_squad(2120, 1340, 6, 1, 1880, 1540);
+      spawn_squad(2260, 1660, 6, 1, 1920, 1620);
+      spawn_vehicle(0, 2180, 1150, PI);
+      spawn_vehicle(1, 2420, 1860, PI);
+      spawn_emech(CHASSIS_E_SCOUT, 2320, 1260, 0);
+      spawn_emech(CHASSIS_E_BRUISER, 2640, 1140, 0);
+      game_toast_id(STR_TOAST_SANDBOX, 4.4f);
+    } else {
+      spawn_squad(2540, 1140, 6, 1, 2040, 1460);
+      spawn_emech(CHASSIS_E_SNIPER, 2740, 1280, 0);
+      int bIdx = ((wave - 2) % 3);
+      spawn_emech((ChassisType)(CHASSIS_E_BOSS + bIdx), 2740, 960, 1 + bIdx);
+      game_toast_id(STR_TOAST_OP3_W2, 5.0f);
+      play_sfx_3d(SFX_POWERUP, 2740, 960, 1.15f, 0.65f);
+    }
+  } else if (map == MAP_HARVEST) {
+    if (wave == 1) {
+      spawn_squad(2060, 1380, 6, 1, 1840, 1560);
+      spawn_squad(2240, 1620, 5, 1, 1960, 1640);
+      spawn_vehicle(0, 2280, 1480, PI);
       game_toast_id(STR_TOAST_OP1_W1, 3.6f);
     } else if (wave == 2) {
-      spawn_squad(1920, 960, 6, 1, 1500, 1160);
-      spawn_vehicle(1, 2060, 1080, PI);
-      spawn_vehicle(0, 1980, 1380, 2.7f);
-      spawn_emech(CHASSIS_E_SCOUT, 2080, 1200, 0);
+      spawn_squad(2460, 1260, 6, 1, 1980, 1520);
+      spawn_vehicle(1, 2680, 1440, PI);
+      spawn_vehicle(0, 2560, 1820, 2.7f);
+      spawn_emech(CHASSIS_E_SCOUT, 2700, 1600, 0);
       game_toast_id(STR_TOAST_OP1_W2, 3.6f);
     } else {
-      spawn_squad(2040, 1120, 6, 1, 1480, 1180);
-      spawn_emech(CHASSIS_E_SCOUT, 2120, 1020, 0);
-      spawn_emech(CHASSIS_E_SNIPER, 2180, 1260, 0);
-      spawn_emech(CHASSIS_E_BRUISER, 2160, 1140, 0);
+      spawn_squad(2640, 1480, 6, 1, 1960, 1560);
+      spawn_emech(CHASSIS_E_SCOUT, 2760, 1340, 0);
+      spawn_emech(CHASSIS_E_SNIPER, 2840, 1680, 0);
+      spawn_emech(CHASSIS_E_BRUISER, 2800, 1500, 0);
       game_toast_id(STR_TOAST_OP1_W3, 4.0f);
     }
-  } else if (mission == 1) { // Nordic Iron Empire (Frost Bridge)
+  } else if (map == MAP_CROSSING) {
     if (wave == 1) {
-      spawn_squad(1536, 940, 6, 1, 1536, 1120);
-      spawn_squad(1180, 720, 6, 1, 1320, 820);
-      spawn_squad(1890, 720, 6, 1, 1750, 820);
-      spawn_vehicle(0, 1536, 820, 1.57f);
-      spawn_vehicle(1, 1220, 820, 0.2f);
-      spawn_vehicle(1, 1850, 820, 2.9f);
+      spawn_squad(2048, 1240, 6, 1, 2048, 1480);
+      spawn_squad(1560,  960, 6, 1, 1740, 1080);
+      spawn_squad(2520,  960, 6, 1, 2320, 1080);
+      spawn_vehicle(0, 2048, 1080, 1.57f);
+      spawn_vehicle(1, 1620, 1080, 0.2f);
+      spawn_vehicle(1, 2460, 1080, 2.9f);
       game_toast_id(STR_TOAST_OP2_W1, 4.2f);
     } else {
-      spawn_squad(1536, 480, 6, 1, 1536, 820);
-      spawn_emech(CHASSIS_E_SCOUT, 1200, 480, 0);
-      spawn_emech(CHASSIS_E_SNIPER, 1536, 420, 0);
-      spawn_emech(CHASSIS_E_BRUISER, 1860, 480, 0);
+      spawn_squad(2048, 640, 6, 1, 2048, 1080);
+      spawn_emech(CHASSIS_E_SCOUT, 1600, 640, 0);
+      spawn_emech(CHASSIS_E_SNIPER, 2048, 560, 0);
+      spawn_emech(CHASSIS_E_BRUISER, 2480, 640, 0);
       game_toast_id(STR_TOAST_OP2_W2, 4.0f);
     }
-  } else if (mission == 2) { // Neo-Pacific Metroplex (Iron Skyline + Boss COLOSSUS-OMEGA)
+  } else if (map == MAP_SKYLINE) {
     if (wave == 1) {
-      spawn_squad(1190, 810, 6, 1, 1350, 960);
-      spawn_squad(1882, 830, 6, 1, 1720, 960);
-      spawn_squad(1882, 1470, 5, 1, 1720, 1340);
-      spawn_vehicle(0, 1190, 830, 0.0f);
-      spawn_vehicle(1, 1882, 1470, PI);
-      spawn_emech(CHASSIS_E_SCOUT, 980, 830, 0);
-      spawn_emech(CHASSIS_E_BRUISER, 2060, 830, 0);
+      spawn_squad(1580, 1080, 6, 1, 1800, 1280);
+      spawn_squad(2516, 1100, 6, 1, 2280, 1280);
+      spawn_squad(2516, 1960, 5, 1, 2280, 1780);
+      spawn_vehicle(0, 1580, 1100, 0.0f);
+      spawn_vehicle(1, 2516, 1960, PI);
+      spawn_emech(CHASSIS_E_SCOUT, 1320, 1100, 0);
+      spawn_emech(CHASSIS_E_BRUISER, 2740, 1100, 0);
       game_toast_id(STR_TOAST_OP3_W1, 4.2f);
     } else {
-      spawn_squad(1536, 760, 6, 1, 1536, 1080);
-      spawn_emech(CHASSIS_E_SCOUT, 1190, 1150, 0);
-      spawn_emech(CHASSIS_E_BOSS, 1882, 830, 1); // COLOSSUS-OMEGA!
+      spawn_squad(2048, 1020, 6, 1, 2048, 1440);
+      spawn_emech(CHASSIS_E_SCOUT, 1580, 1536, 0);
+      spawn_emech(CHASSIS_E_BOSS, 2516, 1100, 1);
       game_toast_id(STR_TOAST_OP3_W2, 5.0f);
-      play_sfx_3d(SFX_POWERUP, 1882, 830, 1.15f, 0.65f);
+      play_sfx_3d(SFX_POWERUP, 2516, 1100, 1.15f, 0.65f);
     }
-  } else if (mission == 3) { // Sunsea Coalition (Oasis Siege + Boss PHARAOH-TITAN)
+  } else if (map == MAP_OASIS) {
     if (wave == 1) {
-      spawn_squad(1536, 910, 6, 1, 1536, 1150);
-      spawn_squad(1060, 820, 6, 1, 1280, 1000);
-      spawn_squad(2020, 820, 6, 1, 1820, 1000);
-      spawn_vehicle(0, 1536, 860, 1.57f);
-      spawn_vehicle(1, 1940, 1150, PI);
-      spawn_emech(CHASSIS_E_SNIPER, 1160, 740, 0);
-      spawn_emech(CHASSIS_E_SCOUT, 1980, 1440, 0);
+      spawn_squad(2048, 1210, 6, 1, 2048, 1536);
+      spawn_squad(1420, 1100, 6, 1, 1700, 1340);
+      spawn_squad(2680, 1100, 6, 1, 2420, 1340);
+      spawn_vehicle(0, 2048, 1140, 1.57f);
+      spawn_vehicle(1, 2580, 1536, PI);
+      spawn_emech(CHASSIS_E_SNIPER, 1540, 980, 0);
+      spawn_emech(CHASSIS_E_SCOUT, 2640, 1920, 0);
       game_toast_id(STR_TOAST_OP4_W1, 4.2f);
     } else {
-      spawn_squad(1536, 760, 6, 1, 1536, 1100);
-      spawn_emech(CHASSIS_E_SNIPER, 1260, 1150, 0);
-      spawn_emech(CHASSIS_BOSS_PHARAOH, 1860, 1150, 2); // PHARAOH-TITAN!
+      spawn_squad(2048, 1020, 6, 1, 2048, 1460);
+      spawn_emech(CHASSIS_E_SNIPER, 1680, 1536, 0);
+      spawn_emech(CHASSIS_BOSS_PHARAOH, 2480, 1536, 2);
       game_toast_id(STR_TOAST_OP4_W2, 5.0f);
-      play_sfx_3d(SFX_POWERUP, 1860, 1150, 1.15f, 0.60f);
+      play_sfx_3d(SFX_POWERUP, 2480, 1536, 1.15f, 0.60f);
     }
-  } else if (mission == 4) { // Red Foundry Republic (Winter Foundry + Ultimate Boss TSAR-VULCAN)
+  } else { // MAP_FOUNDRY
     if (wave == 1) {
-      spawn_squad(1536, 1000, 6, 1, 1536, 1220);
-      spawn_squad(1024, 960, 6, 1, 1150, 1180);
-      spawn_squad(2048, 960, 6, 1, 1920, 1180);
-      spawn_vehicle(1, 1536, 720, 1.57f);
-      spawn_vehicle(1, 1024, 720, 0.4f);
-      spawn_emech(CHASSIS_E_BRUISER, 1240, 720, 0);
-      spawn_emech(CHASSIS_E_BRUISER, 1840, 720, 0);
+      spawn_squad(2048, 1320, 6, 1, 2048, 1620);
+      spawn_squad(1360, 1280, 6, 1, 1540, 1560);
+      spawn_squad(2736, 1280, 6, 1, 2560, 1560);
+      spawn_vehicle(1, 2048, 960, 1.57f);
+      spawn_vehicle(1, 1360, 960, 0.4f);
+      spawn_emech(CHASSIS_E_BRUISER, 1650, 960, 0);
+      spawn_emech(CHASSIS_E_BRUISER, 2450, 960, 0);
       game_toast_id(STR_TOAST_OP5_W1, 4.2f);
     } else {
-      spawn_squad(1536, 680, 6, 1, 1536, 1050);
-      spawn_emech(CHASSIS_E_SNIPER, 1024, 720, 0);
-      spawn_emech(CHASSIS_BOSS_VULCAN, 1536, 720, 3); // TSAR-VULCAN!
+      spawn_squad(2048, 900, 6, 1, 2048, 1400);
+      spawn_emech(CHASSIS_E_SNIPER, 1360, 960, 0);
+      spawn_emech(CHASSIS_BOSS_VULCAN, 2048, 960, 3);
       game_toast_id(STR_TOAST_OP5_W2, 5.2f);
-      play_sfx_3d(SFX_POWERUP, 1536, 720, 1.2f, 0.55f);
+      play_sfx_3d(SFX_POWERUP, 2048, 960, 1.2f, 0.55f);
     }
-  } else { // SANDBOX
-    float ang = frand() * TAU;
-    float sx = clampf(g_pl.x + cosf(ang) * 290.0f, 160, WX - 160);
-    float sy = clampf(g_pl.y + sinf(ang) * 250.0f, 160, WYD - 160);
-    spawn_squad(sx, sy, 6, 1, g_pl.x, g_pl.y);
-    spawn_vehicle((wave & 1), clampf(sx + 60, 160, WX - 160), sy, ang + PI);
-    int bossMode = (wave % 3 == 0);
-    ChassisType ech = bossMode ? (ChassisType)(CHASSIS_E_BOSS + ((wave / 3) % 3))
-                               : ((wave & 1) ? CHASSIS_E_BRUISER : CHASSIS_E_SCOUT);
-    spawn_emech(ech, clampf(sx - 60, 160, WX - 160), clampf(sy + 40, 160, WYD - 160), bossMode ? (1 + ((wave / 3) % 3)) : 0);
-    game_toast_id(STR_TOAST_SANDBOX, 3.5f);
   }
 }
 
 static void game_start_mission(int mission, ChassisType ch, TimeOfDay todOverride, int useOverride) {
   g_game.mission = mission;
-  g_game.sandboxMode = (mission == 5);
+  MapId map = map_for_mission(mission);
+  g_game.sandboxMode = 0;
   g_game.state = GS_PLAYING;
   g_game.wave = 1;
-  g_game.maxWaves = (mission == 0) ? 3 : (mission == 5 ? 99 : 2);
+  g_game.maxWaves = (map == MAP_HARVEST) ? 3 : 2;
   g_game.missionT = 0.0f;
   g_game.waveDelay = 0.0f;
   g_game.score = 0; g_game.killsInf = 0; g_game.killsVeh = 0; g_game.killsMech = 0;
   g_game.bldgsCollapsed = 0; g_game.rpgsIntercepted = 0;
   g_game.slowMoTimer = 0.0f;
 
-  MapId map = (mission >= 0 && mission < MAP_COUNT) ? (MapId)mission : MAP_SKYLINE;
-  TimeOfDay defaultTod = (map == MAP_HARVEST || map == MAP_OASIS) ? TOD_DAY
+  TimeOfDay defaultTod = (map == MAP_GRAND || map == MAP_HARVEST || map == MAP_OASIS) ? TOD_DAY
                        : ((map == MAP_CROSSING || map == MAP_FOUNDRY) ? TOD_DUSK : TOD_NIGHT);
+  WeatherType defaultWth = (map == MAP_CROSSING) ? WTH_RAIN
+                         : (map == MAP_SKYLINE)  ? WTH_STORM
+                         : (map == MAP_FOUNDRY)  ? WTH_SNOW : WTH_CLEAR;
   TimeOfDay tod = useOverride ? todOverride : defaultTod;
   curMap = map;
   core_set_tod(tod);
+  core_set_weather(defaultWth);
   mats_update_tod();
-  synth_set_bgm_theme((BgmTheme)map);
+  synth_set_bgm_theme(map == MAP_GRAND ? BGM_EASTERN : (BgmTheme)map);
   world_clear_grids();
   fx_clear_all();
   memset(soldiers, 0, sizeof soldiers);
@@ -557,18 +737,19 @@ static void game_start_mission(int mission, ChassisType ch, TimeOfDay todOverrid
   player_set_chassis(ch);
   g_pl.hp = g_pl.maxHp;
 
-  if (map == MAP_HARVEST)       { g_pl.x = 1320.0f; g_pl.y = 1260.0f; g_pl.yaw = -0.35f; }
-  else if (map == MAP_CROSSING) { g_pl.x = 1536.0f; g_pl.y = 1460.0f; g_pl.yaw = -1.57f; }
-  else if (map == MAP_SKYLINE)  { g_pl.x = 1536.0f; g_pl.y = 1280.0f; g_pl.yaw = -1.57f; }
-  else if (map == MAP_OASIS)    { g_pl.x = 1536.0f; g_pl.y = 1480.0f; g_pl.yaw = -1.57f; }
-  else                          { g_pl.x = 1536.0f; g_pl.y = 1440.0f; g_pl.yaw = -1.57f; }
+  if (map == MAP_GRAND)         { g_pl.x = 1780.0f; g_pl.y = 1760.0f; g_pl.yaw = -0.35f; }
+  else if (map == MAP_HARVEST)  { g_pl.x = 1720.0f; g_pl.y = 1660.0f; g_pl.yaw = -0.35f; }
+  else if (map == MAP_CROSSING) { g_pl.x = 2048.0f; g_pl.y = 1920.0f; g_pl.yaw = -1.57f; }
+  else if (map == MAP_SKYLINE)  { g_pl.x = 2048.0f; g_pl.y = 1700.0f; g_pl.yaw = -1.57f; }
+  else if (map == MAP_OASIS)    { g_pl.x = 2048.0f; g_pl.y = 1960.0f; g_pl.yaw = -1.57f; }
+  else                          { g_pl.x = 2048.0f; g_pl.y = 1900.0f; g_pl.yaw = -1.57f; }
 
   g_game.camFX = g_pl.x; g_game.camFY = g_pl.y; g_game.camVX = 0; g_game.camVY = 0;
   camX = floorf(g_game.camFX - W * 0.5f); camY = floorf(g_game.camFY * SY - H * 0.5f);
   camXi = (int)camX; camYi = (int)camY;
-  stamp_flat(g_pl.x, g_pl.y, 26.0f, 0.9f, 0, 0);
+  stamp_flat(g_pl.x, g_pl.y, 18.0f, 0.9f, 0, 0);
 
-  for (int i = 0; i < 24; i++) { simT += DT; nsrc = npush = nlights = 0; field_update(simT); }
+  for (int i = 0; i < 20; i++) { simT += DT; nsrc = npush = nlights = 0; field_update(simT); }
 
   spawn_mission_wave(mission, 1);
   synth_play(SFX_POWERUP, 0.65f, 0.0f, 1.0f);
@@ -580,8 +761,9 @@ static void game_init_title(void) {
   g_game.showRadar = 1;
   g_game.hideHud = 0;
   g_game.autoPilot = 0;
-  curMap = MAP_HARVEST;
+  curMap = MAP_GRAND;
   core_set_tod(TOD_DAY);
+  core_set_weather(WTH_CLEAR);
   mats_update_tod();
   synth_set_bgm_theme(BGM_EASTERN);
   world_clear_grids();
@@ -590,17 +772,16 @@ static void game_init_title(void) {
   memset(vehicles, 0, sizeof vehicles);
   memset(emechs, 0, sizeof emechs);
   memset(pickups, 0, sizeof pickups);
-  populate_map_environment(MAP_HARVEST);
+  populate_map_environment(MAP_GRAND);
   memset(&g_pl, 0, sizeof g_pl);
   player_set_chassis(CHASSIS_VANGUARD);
   g_pl.hp = g_pl.maxHp;
-  g_pl.x = 1380.0f; g_pl.y = 1220.0f; g_pl.yaw = -0.35f;
-  g_game.camFX = 1410.0f; g_game.camFY = 1195.0f;
+  g_pl.x = 1790.0f; g_pl.y = 1765.0f; g_pl.yaw = -0.35f;
+  g_game.camFX = 1835.0f; g_game.camFY = 1735.0f;
   camX = floorf(g_game.camFX - W * 0.5f); camY = floorf(g_game.camFY * SY - H * 0.5f);
   camXi = (int)camX; camYi = (int)camY;
-  stamp_flat(g_pl.x, g_pl.y, 28.0f, 0.9f, 0, 0);
-  spawn_squad(1620, 1140, 4, 0, 1480, 1190);
-  for (int i = 0; i < 30; i++) { simT += DT; nsrc = npush = nlights = 0; field_update(simT); }
+  stamp_flat(g_pl.x, g_pl.y, 18.0f, 0.9f, 0, 0);
+  for (int i = 0; i < 24; i++) { simT += DT; nsrc = npush = nlights = 0; field_update(simT); }
 }
 
 // ---------------------------------------------------------------- Damage & Destruction
@@ -689,6 +870,7 @@ static void damage_emech(EnemyMech *e, float dmg) {
 static void damage_player(float dmg, V3 hitPos, V3 fromDir) {
   if (g_game.state != GS_PLAYING || g_pl.hp <= 0.0f) return;
   if (g_pl.ch == CHASSIS_PALADIN) dmg *= 0.72f; // Europa Aegis heavy shield passive reduction!
+  if (g_pl.transformK > 0.5f && CHASSIS_SPECS[g_pl.ch].altForm == 1) dmg *= 0.55f; // Siege Tank mode -45% armor bonus!
   if (g_pl.dashTimer > 0.05f) dmg *= 0.35f;
   g_pl.hp -= dmg;
   g_pl.flash = maxf(g_pl.flash, 0.25f);
@@ -953,11 +1135,140 @@ static PlayerInput compute_autopilot_input(void) {
     else { in.moveX = sinf(simT * 0.7f); in.moveY = cosf(simT * 0.5f); }
     if (bestD < 360.0f) in.firePrimary = 1;
     if (bestD < 380.0f && g_pl.missileCD <= 0.0f) in.fireSecondary = 1;
-    float cyc = fmodf(simT, 9.0f);
-    if (cyc > 2.0f && cyc < 5.2f && g_pl.energy > 28.0f) in.jumpHold = 1;
+    float cyc = fmodf(simT, 12.0f);
+    if ((cyc > 4.0f && cyc < 4.04f && !g_pl.altMode) || (cyc > 9.5f && cyc < 9.54f && g_pl.altMode)) in.transformPress = 1;
+    if (cyc > 2.0f && cyc < 5.2f && g_pl.energy > 28.0f && !g_pl.altMode) in.jumpHold = 1;
     for (int i = 0; i < MAXRK; i++) if (rockets[i].alive && !rockets[i].fromPlayer && hypotf(rockets[i].p.x - g_pl.x, rockets[i].p.y - g_pl.y) < 160.0f) in.pdPress = 1;
   }
   return in;
+}
+
+// ---- Dynamic Weather (Rain/Snow/Thunderstorm Lightning + Audio) & Living Humans/Traffic Simulation!
+static void update_weather_and_living_world(int combatNear) {
+  // 1) Dynamic Weather Wind, Lightning Flash & Delayed Rolling Thunderclap!
+  if (curWeather == WTH_CLEAR) {
+    windAmp = lerpf(windAmp, 1.0f, DT * 2.0f);
+    stormFlashK = 0.0f;
+    synth_set_weather(0.0f, 0.0f);
+  } else if (curWeather == WTH_RAIN) {
+    windAmp = lerpf(windAmp, 1.38f, DT * 2.0f);
+    stormFlashK = 0.0f;
+    synth_set_weather(0.82f, 0.0f);
+  } else if (curWeather == WTH_SNOW) {
+    windAmp = lerpf(windAmp, 1.28f, DT * 2.0f);
+    stormFlashK = 0.0f;
+    synth_set_weather(0.0f, 0.78f);
+  } else { // WTH_STORM
+    windAmp = lerpf(windAmp, 2.05f + 0.45f * sinf(simT * 1.3f), DT * 2.5f);
+    synth_set_weather(1.25f, 0.25f);
+    stormFlashK = maxf(0.0f, stormFlashK - DT * 2.9f);
+    lightningTimer -= DT;
+    if (lightningTimer <= 0.0f) {
+      lightningTimer = 2.6f + frand() * 3.8f;
+      stormFlashK = 0.95f;
+      lightningSX = 40.0f + frand() * (W - 140.0f);
+      lightningSY = 68.0f + frand() * (H - 110.0f);
+      lightningSeed = hash32(lightningSeed + frameN * 131u + 17u);
+      thunderDelay = 0.18f + frand() * 0.48f;
+      float lwx, lwy; screen_to_world(lightningSX, lightningSY, 24.0f, &lwx, &lwy);
+      add_flash(v3(lwx, lwy, 32.0f), 1.8f, 2.2f, 3.4f, 240.0f, 0.22f);
+    }
+    if (thunderDelay >= 0.0f) {
+      thunderDelay -= DT;
+      if (thunderDelay < 0.0f) {
+        float pan = clampf((lightningSX / (float)W) * 2.0f - 1.0f, -0.85f, 0.85f);
+        synth_play(SFX_THUNDER, 0.95f, pan, 0.85f + frand() * 0.30f);
+        shakeAmp = maxf(shakeAmp, 2.6f);
+      }
+    }
+  }
+
+  // 2) Gentle village cottage hearth chimney smoke!
+  for (int i = 0; i < nBldgs; i++) {
+    const Building *b = &bldgs[i];
+    if (b->active && b->style == BSTYLE_COTTAGE && b->state == BSTATE_INTACT && ((frameN + i * 11) % 24 == 0)) {
+      fx_smoke(v3(b->x + 7.0f, b->y - 2.0f, b->h + 2.0f),
+               v3(WDX * 14.0f, WDY * 14.0f, 16.0f), 1.8f, 2.6f, 0xd8dce2);
+    }
+  }
+
+  // 3) Living Civilians: Stroll around School/City/Village, raise umbrellas in rain, flee combat!
+  for (int i = 0; i < MAX_CIV; i++) {
+    Civilian *c = &civilians[i];
+    if (!c->active) continue;
+    float dPl = hypotf(c->x - g_pl.x, c->y - g_pl.y);
+    int scared = (combatNear && (dPl < 130.0f || shakeAmp > 2.2f));
+    if (scared) {
+      c->panic = 1;
+      float dx = c->x - g_pl.x, dy = c->y - g_pl.y, dl = hypotf(dx, dy) + 1.0f;
+      c->tgtX = clampf(c->x + (dx / dl) * 180.0f, 90.0f, WX - 90.0f);
+      c->tgtY = clampf(c->y + (dy / dl) * 180.0f, 90.0f, WYD - 90.0f);
+    } else if (dPl > 260.0f) {
+      c->panic = 0;
+    }
+    float dx = c->tgtX - c->x, dy = c->tgtY - c->y, dist = hypotf(dx, dy);
+    if (dist < 10.0f) {
+      c->waitT += DT;
+      if (c->waitT > (c->panic ? 0.2f : 1.4f + frand() * 2.0f)) {
+        c->waitT = 0.0f;
+        c->tgtX = clampf(c->homeX + frands() * 140.0f, 90.0f, WX - 90.0f);
+        c->tgtY = clampf(c->homeY + frands() * 140.0f, 90.0f, WYD - 90.0f);
+      }
+    } else {
+      float spd = c->speed * (c->panic ? 2.15f : ((curWeather == WTH_RAIN || curWeather == WTH_STORM) ? 1.35f : 1.0f));
+      float wantYaw = atan2f(dy, dx);
+      c->yaw = wrap_angle(c->yaw + wrap_angle(wantYaw - c->yaw) * minf(1.0f, 7.0f * DT));
+      c->x = clampf(c->x + cosf(c->yaw) * spd * DT, 60.0f, WX - 60.0f);
+      c->y = clampf(c->y + sinf(c->yaw) * spd * DT, 60.0f, WYD - 60.0f);
+      bldg_collide_circle(&c->x, &c->y, 5.5f);
+      c->anim += spd * DT * 0.42f;
+    }
+  }
+
+  // 4) Two-Way Road-Following Civilian Traffic (School Buses, Taxis, Sedans, Trucks, Pickups!)
+  for (int i = 0; i < MAX_TRAFFIC; i++) {
+    TrafficVeh *v = &traffic[i];
+    if (!v->active || v->burnt) continue;
+    v->flash = maxf(0.0f, v->flash - DT * 6.0f);
+    v->hornCD = maxf(0.0f, v->hornCD - DT);
+    // Check if player mech or another vehicle ahead blocks the lane
+    float blocked = 0.0f;
+    float fx = cosf(v->yaw), fy = sinf(v->yaw);
+    float dpx = g_pl.x - v->x, dpy = g_pl.y - v->y;
+    float projPl = dpx * fx + dpy * fy, perpPl = fabsf(-dpx * fy + dpy * fx);
+    if (g_pl.alt < 16.0f && projPl > 6.0f && projPl < 56.0f && perpPl < 22.0f) {
+      blocked = 1.0f;
+      if (v->hornCD <= 0.0f && g_game.state == GS_PLAYING) {
+        play_sfx_3d(SFX_HORN, v->x, v->y, 0.42f, (v->kind == TVEH_BUS || v->kind == TVEH_TRUCK) ? 0.72f : 1.05f);
+        v->hornCD = 3.5f + frand() * 2.5f;
+      }
+    }
+    for (int j = 0; j < MAX_TRAFFIC && !blocked; j++) if (j != i && traffic[j].active) {
+      float ox = traffic[j].x - v->x, oy = traffic[j].y - v->y;
+      float pr = ox * fx + oy * fy, pp = fabsf(-ox * fy + oy * fx);
+      if (pr > 4.0f && pr < 46.0f && pp < 16.0f) blocked = 1.0f;
+    }
+    float tgtSpd = blocked ? 0.0f : v->maxSpeed;
+    v->speed += (tgtSpd - v->speed) * minf(1.0f, 5.5f * DT);
+    if (v->axis == 0) {
+      v->x += v->dir * v->speed * DT;
+      if (v->dir > 0 && v->x > v->maxP) v->x = v->minP;
+      if (v->dir < 0 && v->x < v->minP) v->x = v->maxP;
+    } else {
+      v->y += v->dir * v->speed * DT;
+      if (v->dir > 0 && v->y > v->maxP) v->y = v->minP;
+      if (v->dir < 0 && v->y < v->minP) v->y = v->maxP;
+    }
+    // Volumetric warm headlights ahead of moving vehicles at Dusk / Night / Rain / Storm!
+    if (nightFactor > 0.25f) {
+      add_light(v3(v->x + fx * 34.0f, v->y + fy * 34.0f, 9.0f),
+                1.05f * nightFactor, 0.90f * nightFactor, 0.55f * nightFactor, 68.0f);
+    }
+    // Subtle wet tire spray in rain/storm
+    if (wetFactor > 0.4f && v->speed > 20.0f && ((frameN + i * 3) % 10 == 0)) {
+      fx_water_spray(v->x - fx * 12.0f, v->y - fy * 12.0f, 1.5f, -fx * 18.0f, -fy * 18.0f, 1, 18.0f);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- Main Simulation Step
@@ -968,26 +1279,21 @@ static void game_step(PlayerInput in) {
 
   if (g_game.state == GS_TITLE) {
     g_pl.yaw = -0.35f + 0.14f * sinf(simT * 0.45f);
-    mech_compute_pose(&g_pl.pose, g_pl.ch, g_pl.x, g_pl.y, 0, g_pl.yaw,
-                      0.18f * sinf(simT * 0.7f), 0, 0, 0.12f, 0, 0, 0, 0.15f + 0.15f * sinf(simT * 0.6f), 0, 0, v3(0, 0, 0));
+    float demoXform = sstep(0.35f, 0.75f, 0.5f + 0.5f * sinf(simT * 0.55f - 1.2f));
+    mech_compute_pose(&g_pl.pose, g_pl.ch, g_pl.x, g_pl.y, demoXform * 14.0f, g_pl.yaw,
+                      0.18f * sinf(simT * 0.7f), 0, 0, 0.12f, demoXform * 0.5f, 0, 0, 0.25f + 0.65f * demoXform, 0, demoXform, 0, v3(0, 0, 0));
     mech_xf(&g_pl.pose, g_pl.ch, &g_pl.mx);
-    for (int s = 0; s < 2; s++) add_pusher(g_pl.mx.sole[s].x, g_pl.mx.sole[s].y, 14, 0.9f);
-    for (int i = 0; i < MAX_SOL; i++) {
-      Soldier *s = &soldiers[i]; if (s->state != H_WALK) continue;
-      s->anim += 22.0f * DT * 0.42f; s->yaw = PI + 0.35f * sinf(simT * 0.5f + i);
-      s->pos.x += cosf(s->yaw) * 14.0f * DT; s->pos.y += sinf(s->yaw) * 14.0f * DT;
-      if (s->pos.x < 1460.0f) s->pos.x = 1710.0f;
-      add_pusher(s->pos.x, s->pos.y, 6.0f, 0.75f);
-    }
+    for (int s = 0; s < 2; s++) add_pusher(g_pl.mx.sole[s].x, g_pl.mx.sole[s].y, 10, 0.9f);
+    update_weather_and_living_world(0);
     int dummy = 0; V3 hp, hv; props_update_sim(simT, &dummy, &hp, &hv);
     fx_update_particles(simT);
-    g_game.camFX = 1435.0f + 48.0f * sinf(simT * 0.18f);
-    g_game.camFY = 1195.0f + 24.0f * cosf(simT * 0.14f);
+    g_game.camFX = 1815.0f + 78.0f * sinf(simT * 0.16f);
+    g_game.camFY = 1720.0f + 42.0f * cosf(simT * 0.13f);
     camX = floorf(g_game.camFX - W * 0.5f); camY = floorf(g_game.camFY * SY - H * 0.5f);
     camXi = (int)camX; camYi = (int)camY;
     field_update(simT);
     synth_set_bgm_theme(BGM_EASTERN);
-    synth_set_env(0.0f, 0.85f, 0.0f, 0.0f, 0.18f);
+    synth_set_env(0.0f, 0.85f, 0.25f, 0.0f, 0.18f);
     return;
   }
 
@@ -1032,6 +1338,12 @@ static void game_step(PlayerInput in) {
     if (ml > 1.0f) { mx /= ml; my /= ml; }
 
     g_pl.dashCD = maxf(0.0f, g_pl.dashCD - DT);
+    if (in.transformPress) player_toggle_transform();
+    float wantTK = g_pl.altMode ? 1.0f : 0.0f;
+    g_pl.transformK += clampf(wantTK - g_pl.transformK, -2.5f * DT, 2.5f * DT);
+    int isJetMode  = (g_pl.transformK > 0.45f && CHASSIS_SPECS[g_pl.ch].altForm == 0);
+    int isTankMode = (g_pl.transformK > 0.45f && CHASSIS_SPECS[g_pl.ch].altForm == 1);
+
     if (in.dashPress && g_pl.dashCD <= 0.0f && g_pl.energy >= 24.0f) {
       g_pl.energy -= 24.0f;
       g_pl.dashCD = (g_pl.ch == CHASSIS_KESTREL) ? 0.65f : 1.05f;
@@ -1043,16 +1355,21 @@ static void game_step(PlayerInput in) {
     }
     if (g_pl.dashTimer > 0.0f) g_pl.dashTimer = maxf(0.0f, g_pl.dashTimer - DT);
 
-    int boosting = (in.jumpHold && g_pl.energy > 3.0f);
+    int boosting = (in.jumpHold && g_pl.energy > 3.0f && !isTankMode);
     if (boosting) {
-      float cost = (g_pl.ch == CHASSIS_KESTREL) ? 19.0f : 27.0f;
+      float cost = (g_pl.ch == CHASSIS_KESTREL || isJetMode) ? 16.0f : 27.0f;
       g_pl.energy = maxf(0.0f, g_pl.energy - cost * DT);
-      float targetAlt = (g_pl.ch == CHASSIS_KESTREL) ? 98.0f : 82.0f;
+      float targetAlt = (g_pl.ch == CHASSIS_KESTREL || isJetMode) ? 88.0f : 68.0f;
       g_pl.vz += ((targetAlt - g_pl.alt) * 10.0f - g_pl.vz * 4.5f) * DT;
       if (!g_pl.wasAir && g_pl.alt < 3.0f) {
-        add_shock(g_pl.x, g_pl.y, 145.0f, 15.0f, 160.0f, 0.6f);
+        add_shock(g_pl.x, g_pl.y, 120.0f, 12.0f, 140.0f, 0.55f);
         play_sfx_3d(SFX_DASH, g_pl.x, g_pl.y, 0.8f, 0.72f);
       }
+    } else if (isJetMode) {
+      // Jet Fighter Mode cruises smoothly at low altitude WITHOUT draining jump fuel!
+      float cruiseAlt = 24.0f + 2.5f * sinf(simT * 4.0f);
+      g_pl.vz += ((cruiseAlt - g_pl.alt) * 12.0f - g_pl.vz * 5.0f) * DT;
+      g_pl.energy = minf(g_pl.maxEnergy, g_pl.energy + 18.0f * DT);
     } else {
       if (g_pl.alt > 0.0f) g_pl.vz -= 290.0f * DT;
       g_pl.energy = minf(g_pl.maxEnergy, g_pl.energy + 26.0f * DT);
@@ -1081,15 +1398,16 @@ static void game_step(PlayerInput in) {
       g_pl.alt = 0.0f; g_pl.vz = 0.0f; g_pl.wasAir = 0; g_pl.maxAirAlt = 0.0f;
     } else g_pl.wasAir = 1;
 
-    float airMult = g_pl.alt > 2.0f ? 1.38f : 1.0f;
-    float tvx = mx * baseSpeed * airMult, tvy = my * baseSpeed * airMult;
+    float formMult = isJetMode ? 1.72f : (isTankMode ? 0.74f : 1.0f);
+    float airMult = (g_pl.alt > 2.0f && !isJetMode) ? 1.35f : 1.0f;
+    float tvx = mx * baseSpeed * airMult * formMult, tvy = my * baseSpeed * airMult * formMult;
     if (g_pl.dashTimer > 0.0f) { tvx = g_pl.dashDX * baseSpeed * 2.75f; tvy = g_pl.dashDY * baseSpeed * 2.75f; }
-    float accel = g_pl.alt > 2.0f ? 6.5f : 11.0f;
+    float accel = (g_pl.alt > 2.0f || isJetMode) ? 6.5f : 11.0f;
     g_pl.vx += (tvx - g_pl.vx) * minf(1.0f, accel * DT);
     g_pl.vy += (tvy - g_pl.vy) * minf(1.0f, accel * DT);
     g_pl.x = clampf(g_pl.x + g_pl.vx * DT, 56.0f, WX - 56.0f);
     g_pl.y = clampf(g_pl.y + g_pl.vy * DT, 56.0f, WYD - 56.0f);
-    if (g_pl.alt < 42.0f) bldg_collide_circle(&g_pl.x, &g_pl.y, 20.0f);
+    if (g_pl.alt < 34.0f) bldg_collide_circle(&g_pl.x, &g_pl.y, 13.0f);
 
     float spd = hypotf(g_pl.vx, g_pl.vy);
     float aimYaw = atan2f(g_pl.aimWorld.y - g_pl.y, g_pl.aimWorld.x - g_pl.x);
@@ -1101,7 +1419,7 @@ static void game_step(PlayerInput in) {
 
     g_pl.crouchK = maxf(0.0f, g_pl.crouchK - DT * 2.2f);
     g_pl.airK = sstep(2.0f, 26.0f, g_pl.alt);
-    if (g_pl.alt < 2.0f && spd > 12.0f) {
+    if (g_pl.alt < 2.0f && spd > 12.0f && !isTankMode && !isJetMode) {
       g_pl.walkPhase += spd * DT * 0.088f;
       int halfNow = (int)floorf(g_pl.walkPhase / PI);
       if (halfNow != (int)g_pl.lastFootHalf) {
@@ -1143,10 +1461,10 @@ static void game_step(PlayerInput in) {
 
     mech_compute_pose(&g_pl.pose, g_pl.ch, g_pl.x, g_pl.y, g_pl.alt, g_pl.yaw, g_pl.torsoYaw,
                       g_pl.walkPhase, spd, g_pl.crouchK, g_pl.airK, g_pl.pitchS, g_pl.rollS,
-                      g_pl.wingK, g_pl.recoil, 1, g_pl.aimWorld);
+                      g_pl.wingK, g_pl.recoil, g_pl.transformK, 1, g_pl.aimWorld);
     mech_xf(&g_pl.pose, g_pl.ch, &g_pl.mx);
 
-    float baseThr = boosting ? 1.0f : (g_pl.dashTimer > 0.0f ? 1.15f : (g_pl.alt > 4.0f ? 0.35f : 0.0f));
+    float baseThr = boosting ? 1.0f : (g_pl.dashTimer > 0.0f ? 1.15f : (isJetMode ? (0.68f + 0.35f * clampf(spd / 160.0f, 0.0f, 1.0f)) : (g_pl.alt > 4.0f ? 0.35f : 0.0f)));
     float sideThr = (g_pl.dashTimer > 0.0f ? 1.1f : clampf(spd / 160.0f, 0.0f, 0.8f)) * (baseThr > 0.05f);
     float tgtThr[8] = {baseThr, baseThr, baseThr * 0.8f, baseThr * 0.8f, 0.25f * baseThr + sideThr, 0.25f * baseThr + sideThr, baseThr * 0.85f, baseThr * 0.85f};
     for (int i = 0; i < 8; i++) {
@@ -1192,7 +1510,11 @@ static void game_step(PlayerInput in) {
     g_pl.heat = maxf(0.0f, g_pl.heat - (g_pl.overheated ? 26.0f : 19.0f) * DT);
     if (g_pl.overheated && g_pl.heat <= 28.0f) g_pl.overheated = 0;
 
-    if (in.firePrimary && g_pl.fireCD <= 0.0f && !g_pl.overheated) player_fire_primary();
+    if (in.firePrimary && g_pl.fireCD <= 0.0f && !g_pl.overheated) {
+      player_fire_primary();
+      if (isTankMode) g_pl.fireCD *= 0.69f; // Siege Tank mode +45% fire rate!
+      else if (isJetMode) g_pl.fireCD *= 0.82f; // Jet Fighter rapid strafe!
+    }
     if (in.fireSecondary && g_pl.missileCD <= 0.0f && g_pl.missileSalvoLeft <= 0) {
       if (g_pl.ch == CHASSIS_PALADIN) {
         player_trigger_aegis_pulse();
@@ -1388,7 +1710,7 @@ static void game_step(PlayerInput in) {
 
     MechPose ep;
     mech_compute_pose(&ep, e->ch, e->x, e->y, e->alt, e->yaw, e->torsoYaw, e->walkPhase, moveSpd,
-                      0.0f, 0.0f, 0.0f, 0.0f, e->isBoss ? 0.65f : 0.2f, e->recoil, 1, g_pl.mx.chest);
+                      0.0f, 0.0f, 0.0f, 0.0f, e->isBoss ? 0.65f : 0.2f, e->recoil, 0.0f, 1, g_pl.mx.chest);
     mech_xf(&ep, e->ch, &e->mx);
     if (e->hp < e->maxHp * 0.45f && frand() < 0.28f) fx_smoke(e->mx.chest, v3(WDX * 14, WDY * 14, 28.0f), 1.4f, 4.5f, 0x453e38);
 
@@ -1524,12 +1846,12 @@ static void game_step(PlayerInput in) {
   if (playing) {
     if (g_game.sandboxMode) {
       if (liveEnemies == 0) { g_game.waveDelay += DT; if (g_game.waveDelay > 2.6f) { g_game.waveDelay = 0; g_game.wave++; spawn_mission_wave(5, g_game.wave); } }
-    } else if (g_game.mission == 0) {
+    } else if (curMap == MAP_HARVEST) {
       if (liveEnemies == 0) {
         g_game.waveDelay += DT;
         if (g_game.waveDelay > 2.2f) {
           g_game.waveDelay = 0;
-          if (g_game.wave < g_game.maxWaves) { g_game.wave++; spawn_mission_wave(0, g_game.wave); }
+          if (g_game.wave < g_game.maxWaves) { g_game.wave++; spawn_mission_wave(g_game.mission, g_game.wave); }
           else { g_game.state = GS_VICTORY; synth_play(SFX_VICTORY, 0.85f, 0.0f, 1.0f); }
         }
       }
@@ -1542,15 +1864,18 @@ static void game_step(PlayerInput in) {
     }
   }
 
-  // ---- Environment, Camera & Dynamic National / Boss BGM Theme!
+  // ---- Weather, Living Civilians/Traffic, Camera & Dynamic National / Boss BGM Theme!
+  update_weather_and_living_world(liveEnemies > 0 || g_pl.fireCD > 0.0f);
   int hatBlew = 0; V3 hatP, hatV;
   props_update_sim(simT, &hatBlew, &hatP, &hatV);
   if (hatBlew) { Part *q = spawn_part(P_HAT, hatP, hatV, 6.0f, 3.0f); pcol(q, 0xd9b45a); }
   fx_update_particles(simT);
 
+  // Offset camera center left by half of Red Alert Right Sidebar so mech stays centered in the visible battlefield!
+  float sbOff = (g_game.hideHud || !g_game.showRadar) ? 0.0f : ((W < 420 ? 82.0f : 96.0f) * 0.5f);
   float lookX = clampf((g_pl.aimWorld.x - g_pl.x) * 0.22f, -72.0f, 72.0f);
   float lookY = clampf((g_pl.aimWorld.y - g_pl.y) * 0.22f, -58.0f, 58.0f);
-  float tx = clampf(g_pl.x + lookX, W * 0.5f + 12.0f, WX - W * 0.5f - 12.0f);
+  float tx = clampf(g_pl.x + lookX + sbOff, W * 0.5f + 12.0f, WX - W * 0.5f - 12.0f);
   float ty = clampf(g_pl.y + lookY - 0.65f * g_pl.alt, (H * 0.5f) / SY + 16.0f, WYD - (H * 0.5f) / SY - 16.0f);
   float om = 6.5f;
   g_game.camVX += (om * om * (tx - g_game.camFX) - 2.0f * om * g_game.camVX) * DT;
@@ -1565,8 +1890,9 @@ static void game_step(PlayerInput in) {
   flashK = maxf(0.0f, flashK - DT * 3.2f);
   field_update(simT);
 
-  synth_set_bgm_theme(bossActive ? BGM_BOSS : (BgmTheme)curMap);
-  float urbanMix = (curMap == MAP_SKYLINE) ? 0.78f : (curMap == MAP_FOUNDRY ? 0.55f : (curMap == MAP_CROSSING ? (g_pl.y < 1080.0f ? 0.60f : 0.15f) : 0.0f));
+  BgmTheme baseBgm = (curMap == MAP_GRAND) ? BGM_EASTERN : (BgmTheme)curMap;
+  synth_set_bgm_theme(bossActive ? BGM_BOSS : baseBgm);
+  float urbanMix = (curMap == MAP_SKYLINE || curMap == MAP_GRAND) ? 0.65f : (curMap == MAP_FOUNDRY ? 0.55f : (curMap == MAP_CROSSING ? (g_pl.y < 1450.0f ? 0.60f : 0.15f) : 0.0f));
   float fireCnt = (float)fx_active_fire_count(g_game.camFX, g_game.camFY) * 0.35f;
   float targetComb = clampf((liveEnemies > 0 ? 0.48f : 0.12f) + (g_pl.fireCD > 0 || shakeAmp > 1.0f ? 0.48f : 0.0f) + (bossActive ? 0.4f : 0.0f), 0.0f, 1.0f);
   g_game.combatLevel += (targetComb - g_game.combatLevel) * minf(1.0f, 1.8f * DT);
@@ -1579,15 +1905,19 @@ static void game_render_world(void) {
   buildings_draw_all(1, simT);
   props_draw_all(1, simT);
   for (int i = 0; i < MAX_SOL; i++) sol_draw(&soldiers[i], 1);
+  for (int i = 0; i < MAX_CIV; i++) civ_draw(&civilians[i], 1);
+  for (int i = 0; i < MAX_TRAFFIC; i++) traffic_draw(&traffic[i], 1);
   for (int i = 0; i < MAX_VEH; i++) if (vehicles[i].alive || vehicles[i].burnt) {
     const Vehicle *v = &vehicles[i];
+    mscale = 0.64f;
     if (v->kind) {
       draw_model(v->burnt ? V_tank_wreck : V_tank_hull, xf(rotZ(v->yaw), v3(v->x, v->y, 0)), O_VEHICLE, 1);
-      if (!v->burnt) draw_model(V_tank_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 14)), O_VEHICLE, 1);
+      if (!v->burnt) draw_model(V_tank_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 9.0f)), O_VEHICLE, 1);
     } else {
       draw_model(v->burnt ? V_apc_wreck : V_apc_hull, xf(rotZ(v->yaw), v3(v->x, v->y, 0)), O_VEHICLE, 1);
-      if (!v->burnt) draw_model(V_apc_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 16)), O_VEHICLE, 1);
+      if (!v->burnt) draw_model(V_apc_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 10.2f)), O_VEHICLE, 1);
     }
+    mscale = 1.0f;
   }
   for (int i = 0; i < MAX_EMECH; i++) if (emechs[i].alive) mech_draw(&emechs[i].mx, emechs[i].ch, 1);
   if (g_pl.hp > 0.0f) mech_draw(&g_pl.mx, g_pl.ch, 1);
@@ -1598,21 +1928,23 @@ static void game_render_world(void) {
   buildings_draw_all(0, simT);
   props_draw_all(0, simT);
   for (int i = 0; i < MAX_SOL; i++) sol_draw(&soldiers[i], 0);
+  for (int i = 0; i < MAX_CIV; i++) civ_draw(&civilians[i], 0);
+  for (int i = 0; i < MAX_TRAFFIC; i++) traffic_draw(&traffic[i], 0);
   for (int i = 0; i < MAX_VEH; i++) if (vehicles[i].alive || vehicles[i].burnt) {
     const Vehicle *v = &vehicles[i];
-    cloudNow = cloud_shade(v->x, v->y, simT); flashAmt = v->flash;
+    cloudNow = cloud_shade(v->x, v->y, simT); flashAmt = v->flash; mscale = 0.64f;
     if (v->kind) {
       draw_model(v->burnt ? V_tank_wreck : V_tank_hull, xf(rotZ(v->yaw), v3(v->x, v->y, 0)), O_VEHICLE, 0);
-      if (!v->burnt) draw_model(V_tank_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 14)), O_VEHICLE, 0);
+      if (!v->burnt) draw_model(V_tank_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 9.0f)), O_VEHICLE, 0);
     } else {
       draw_model(v->burnt ? V_apc_wreck : V_apc_hull, xf(rotZ(v->yaw), v3(v->x, v->y, 0)), O_VEHICLE, 0);
-      if (!v->burnt) draw_model(V_apc_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 16)), O_VEHICLE, 0);
+      if (!v->burnt) draw_model(V_apc_turret, xf(rotZ(v->turYaw), v3(v->x, v->y, 10.2f)), O_VEHICLE, 0);
     }
-    flashAmt = 0.0f;
+    mscale = 1.0f; flashAmt = 0.0f;
   }
   for (int i = 0; i < MAX_PICKUP; i++) if (pickups[i].alive) {
     static float pc[3] = {0.2f, 1.8f, 0.7f};
-    draw_puff(v3(pickups[i].x, pickups[i].y, pickups[i].z), 4.2f, pc, 1.0f, 1.8f, 0.0f);
+    draw_puff(v3(pickups[i].x, pickups[i].y, pickups[i].z), 3.4f, pc, 1.0f, 1.8f, 0.0f);
   }
   for (int i = 0; i < MAX_EMECH; i++) if (emechs[i].alive) {
     cloudNow = cloud_shade(emechs[i].x, emechs[i].y, simT); flashAmt = emechs[i].flash;
@@ -1624,10 +1956,11 @@ static void game_render_world(void) {
     float ms = CHASSIS_SPECS[g_pl.ch].scale;
     int warmPlume = (g_pl.ch == CHASSIS_SOLARIS || g_pl.ch == CHASSIS_KILN);
     for (int i = 0; i < 8; i++)
-      draw_plume(g_pl.mx.noz[i], g_pl.mx.nozDir[i], g_pl.thr[i], ms * (i >= 6 ? 0.8f : i >= 4 ? 0.9f : 1.15f), simT, i, warmPlume);
+      draw_plume(g_pl.mx.noz[i], g_pl.mx.nozDir[i], g_pl.thr[i], ms * (i >= 6 ? 0.85f : i >= 4 ? 0.95f : 1.25f), simT, i, warmPlume);
   }
   cloudNow = 1.0f;
   fx_draw_all();
+  fx_draw_weather(simT);
   post_finish();
 }
 

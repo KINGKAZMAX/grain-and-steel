@@ -8,7 +8,7 @@
 
 static Model *T_poplar[3], *T_pine[2], *T_palm, *T_snowpine, *P_hay, *P_scare, *P_scare_nohat;
 static Model *P_tractor, *P_tractorB, *P_pole, *P_lamp;
-static Model *P_car[3], *P_carB, *P_barricade, *P_fountain;
+static Model *P_car[3], *P_carB, *P_barricade, *P_fountain, *P_flagpole, *P_goal;
 
 static Model *build_poplar(uint32_t seed) {
   Model *m = mnew(-17, 17, -17, 17, 0, 122);
@@ -206,17 +206,36 @@ static void props_models_build(void) {
   mcyl(P_fountain, 0, 0, 16, 23, 2.2f, M_CONC2, 0);
   mell(P_fountain, 0, 0, 23.5f, 3.0f, 3.0f, 2.5f, M_BGLASS_LIT, 0);
   mfinish(P_fountain);
+
+  // School / Civic Flagpole with billowing national banner
+  P_flagpole = mnew(-4, 22, -4, 4, 0, 74);
+  mbox(P_flagpole, -4, 4, -4, 4, 0, 6, M_CONC1, 0);
+  mcap(P_flagpole, v3(0, 0, 6), v3(0, 0, 71), 1.0f, M_CHROME, 0);
+  mell(P_flagpole, 0, 0, 72.2f, 1.8f, 1.8f, 1.8f, M_GOLD, 0);
+  mbox(P_flagpole, 1, 20, -1, 1, 56, 69, M_COBALT, 0);
+  mbox(P_flagpole, 1, 20, -1.1f, 1.1f, 56, 61, M_GOLD, 0);
+  mbox(P_flagpole, 3, 9, -1.2f, 1.2f, 62, 67, M_RED, 0);
+  mfinish(P_flagpole);
+
+  // School Soccer Goalpost Frame
+  P_goal = mnew(-16, 16, -6, 6, 0, 16);
+  mcap(P_goal, v3(-14, 0, 0), v3(-14, 0, 14), 1.0f, M_WHITE, 0);
+  mcap(P_goal, v3( 14, 0, 0), v3( 14, 0, 14), 1.0f, M_WHITE, 0);
+  mcap(P_goal, v3(-14, 0, 14), v3(14, 0, 14), 1.0f, M_WHITE, 0);
+  mcap(P_goal, v3(-14, 0, 14), v3(-14, -5, 0), 0.8f, M_CONC1, 0);
+  mcap(P_goal, v3( 14, 0, 14), v3( 14, -5, 0), 0.8f, M_CONC1, 0);
+  mfinish(P_goal);
 }
 
 // ---------------------------------------------------------------- Active world props
 typedef struct { float x, y, sc; int var, style; float bx, by, vx, vy; } TreeProp;
-#define MAX_TREES 140
+#define MAX_TREES 180
 static TreeProp trees[MAX_TREES];
 static int nTrees;
 
 typedef struct { V3 p; float yaw; int kind, var, burnt, alive; float hp; } StaticProp;
-enum { PROP_HAY = 0, PROP_SCARE, PROP_TRACTOR, PROP_POLE, PROP_LAMP, PROP_CAR, PROP_BARRICADE, PROP_FOUNTAIN };
-#define MAX_PROPS 220
+enum { PROP_HAY = 0, PROP_SCARE, PROP_TRACTOR, PROP_POLE, PROP_LAMP, PROP_CAR, PROP_BARRICADE, PROP_FOUNTAIN, PROP_FLAGPOLE, PROP_GOAL };
+#define MAX_PROPS 280
 static StaticProp props[MAX_PROPS];
 static int nProps;
 static float scareBend[2], scareVel[2];
@@ -298,9 +317,9 @@ static void props_draw_all(int shadowOnly, float t) {
     TreeProp *tr = &trees[i];
     if (tr->x < camX - 240.0f || tr->x > camX + W + 120.0f ||
         tr->y < camY / SY - 180.0f || tr->y > (camY + H) / SY + 220.0f) continue;
-    mscale = tr->sc;
+    mscale = tr->sc * 0.64f;
     shear[0] = tr->bx; shear[1] = tr->by;
-    shear[2] = (tr->style == 0 ? 120.0f : (tr->style == 2 ? 78.0f : (tr->style == 3 ? 90.0f : 72.0f))) * tr->sc;
+    shear[2] = (tr->style == 0 ? 120.0f : (tr->style == 2 ? 78.0f : (tr->style == 3 ? 90.0f : 72.0f))) * tr->sc * 0.64f;
     cloudNow = cloud_shade(tr->x, tr->y, t);
     Model *tm = (tr->style == 0) ? T_poplar[tr->var % 3] :
                 (tr->style == 1) ? T_pine[tr->var % 2] :
@@ -316,6 +335,7 @@ static void props_draw_all(int shadowOnly, float t) {
     if (p->kind != PROP_POLE && (p->p.x < camX - 180.0f || p->p.x > camX + W + 180.0f ||
         p->p.y < camY / SY - 140.0f || p->p.y > (camY + H) / SY + 180.0f)) continue;
     cloudNow = cloud_shade(p->p.x, p->p.y, t);
+    mscale = 0.64f;
     switch (p->kind) {
       case PROP_HAY:
         draw_model(P_hay, xf(rotZ(p->yaw), p->p), O_PROP, shadowOnly);
@@ -335,9 +355,9 @@ static void props_draw_all(int shadowOnly, float t) {
           V3 a = props[lastPoleIdx].p, b = p->p;
           if (hypotf(b.x - a.x, b.y - a.y) < 330.0f) {
             float ox = cosf(p->yaw) * 6.8f, oy = sinf(p->yaw) * 6.8f;
-            draw_wire(v3(a.x + ox, a.y + oy, 68.5f), v3(b.x + ox, b.y + oy, 68.5f));
-            draw_wire(v3(a.x - ox, a.y - oy, 68.5f), v3(b.x - ox, b.y - oy, 68.5f));
-            draw_wire(v3(a.x, a.y, 74.0f), v3(b.x, b.y, 74.0f));
+            draw_wire(v3(a.x + ox, a.y + oy, 44.0f), v3(b.x + ox, b.y + oy, 44.0f));
+            draw_wire(v3(a.x - ox, a.y - oy, 44.0f), v3(b.x - ox, b.y - oy, 44.0f));
+            draw_wire(v3(a.x, a.y, 47.5f), v3(b.x, b.y, 47.5f));
           }
         }
         lastPoleIdx = i;
@@ -355,8 +375,19 @@ static void props_draw_all(int shadowOnly, float t) {
       case PROP_FOUNTAIN:
         draw_model(P_fountain, xf(m3id(), p->p), O_PROP, shadowOnly);
         break;
+      case PROP_FLAGPOLE:
+        shear[0] = WDX * (2.5f + 2.5f * sinf(t * 4.5f + i));
+        shear[1] = WDY * (2.5f + 2.5f * sinf(t * 4.5f + i));
+        shear[2] = 72.0f;
+        draw_model(P_flagpole, xf(rotZ(p->yaw), p->p), O_PROP, shadowOnly);
+        shear[2] = 0.0f;
+        break;
+      case PROP_GOAL:
+        draw_model(P_goal, xf(rotZ(p->yaw), p->p), O_PROP, shadowOnly);
+        break;
     }
   }
+  mscale = 1.0f;
   cloudNow = 1.0f;
 }
 

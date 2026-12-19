@@ -49,7 +49,10 @@ typedef enum {
   SFX_VICTORY,
   SFX_PLASMA_LANCE,
   SFX_FLAK,
-  SFX_AEGIS
+  SFX_AEGIS,
+  SFX_THUNDER,
+  SFX_HORN,
+  SFX_TRANSFORM
 } SfxKind;
 
 typedef enum {
@@ -142,12 +145,15 @@ typedef struct {
   float targetUrban, urban;
   float targetFire, fire;
   float targetCombat, combat;
+  float targetRain, rain;
+  float targetBlizzard, blizzard;
   float masterVol;
   int musicEnabled;
   int muted;
 
   // Continuous bed filter states (L/R stereo)
   Biquad windMid[2], windHi[2], windLfo[2], urbanHum[2];
+  Biquad rainMid[2], rainHi[2], blizzWhistle[2];
   Biquad thrLow[2], thrMid[2], thrHi[2];
   float brown[2];
   float turbPhase;
@@ -197,6 +203,9 @@ static void synth_init_sr(int sr) {
     bq_set_bp(&g_synth.windHi[ch],  5200.0f + ch * 280.0f, 1.1f);
     bq_set_lp(&g_synth.windLfo[ch], 0.45f, 0.707f);
     bq_set_bp(&g_synth.urbanHum[ch], 135.0f + ch * 14.0f, 1.4f);
+    bq_set_bp(&g_synth.rainMid[ch], 1150.0f + ch * 110.0f, 0.75f);
+    bq_set_hp(&g_synth.rainHi[ch],  4200.0f + ch * 240.0f, 0.707f);
+    bq_set_bp(&g_synth.blizzWhistle[ch], 740.0f + ch * 65.0f, 3.8f);
 
     bq_set_bp(&g_synth.thrLow[ch],  140.0f, 0.75f);
     bq_set_bp(&g_synth.thrMid[ch],  950.0f, 0.75f);
@@ -229,6 +238,10 @@ static void synth_set_env(float thruster, float wind, float urban, float fire, f
   g_synth.targetUrban    = urban;
   g_synth.targetFire     = fire;
   g_synth.targetCombat   = combat;
+}
+static void synth_set_weather(float rainAmt, float blizzardAmt) {
+  g_synth.targetRain     = rainAmt;
+  g_synth.targetBlizzard = blizzardAmt;
 }
 
 // Called from game thread (world pan & distance attenuation computed by caller)
@@ -357,6 +370,18 @@ static void synth_spawn_voice(const SfxCmd *cmd) {
     case SFX_AEGIS:
       v->dur = 0.85f; v->f0 = 220.0f; v->f1 = 880.0f;
       bq_set_bp(&v->flt1, 950.0f, 2.8f);
+      break;
+    case SFX_THUNDER:
+      v->dur = 2.85f; v->f0 = 76.0f * pm; v->f1 = 26.0f * pm;
+      bq_set_lp(&v->flt1, 310.0f, 0.7f); bq_set_bp(&v->flt2, 1950.0f, 0.85f);
+      break;
+    case SFX_HORN:
+      v->dur = 0.28f; v->f0 = 392.0f * pm; v->f1 = 493.88f * pm;
+      bq_set_lp(&v->flt1, 1450.0f, 0.9f);
+      break;
+    case SFX_TRANSFORM:
+      v->dur = 0.56f; v->f0 = 180.0f * pm; v->f1 = 640.0f * pm;
+      bq_set_bp(&v->flt1, 920.0f, 2.2f); bq_set_bp(&v->flt2, 2400.0f, 1.6f);
       break;
     default: v->kind = SFX_NONE; break;
   }
@@ -503,6 +528,40 @@ static inline float voice_eval(Voice *v) {
       v->phase2 += TAU * (f * 1.5f) * AUDIO_INV_SR;
       float shimmer = (sinf(v->phase) + 0.5f * sinf(v->phase2) + 0.3f * bq_step(&v->flt1, n));
       out = shimmer * expf(-t / 0.38f) * atk * 0.32f;
+    } break;
+    case SFX_THUNDER: {
+      // Sharp electric lightning crack + deep rolling sub-bass + dual canyon echoes!
+      float f = v->f0 * powf(v->f1 / v->f0, k);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      float crack = bq_step(&v->flt2, n) * expf(-t / 0.085f) * 1.65f;
+      float rollMod = 0.55f + 0.45f * sinf(t * 7.5f + v->seed * 6.0f) * sinf(t * 2.9f);
+      float echo1 = (t > 0.38f) ? expf(-(t - 0.38f) / 0.55f) * 0.65f : 0.0f;
+      float echo2 = (t > 1.05f) ? expf(-(t - 1.05f) / 0.85f) * 0.48f : 0.0f;
+      float rum = bq_step(&v->flt1, n) * (expf(-t / 1.15f) + echo1 + echo2) * rollMod * 2.4f;
+      float sub = sinf(v->phase) * expf(-t / 0.72f) * 1.15f;
+      out = (crack + rum + sub) * atk * 0.58f;
+    } break;
+    case SFX_HORN: {
+      // Dual-tone civilian car/bus horn (G4 + B4 soft brass reed)
+      v->phase += TAU * v->f0 * AUDIO_INV_SR;
+      v->phase2 += TAU * v->f1 * AUDIO_INV_SR;
+      float env = (t < 0.02f ? t * 50.0f : 1.0f) * (t > v->dur - 0.04f ? maxf(0.0f, (v->dur - t) * 25.0f) : 1.0f);
+      float s1 = sinf(v->phase) + 0.35f * sinf(v->phase * 2.0f) + 0.18f * sinf(v->phase * 3.0f);
+      float s2 = sinf(v->phase2) + 0.35f * sinf(v->phase2 * 2.0f) + 0.18f * sinf(v->phase2 * 3.0f);
+      out = bq_step(&v->flt1, (s1 + s2) * 0.5f) * env * 0.22f;
+    } break;
+    case SFX_TRANSFORM: {
+      // Classic 3-stage robotic servo-gear clunk + hydraulic latch transformation!
+      int stg = (int)(k * 3.0f); if (stg > 2) stg = 2;
+      float sf = (stg == 0 ? v->f0 : (stg == 1 ? (v->f0 + v->f1) * 0.55f : v->f1));
+      float stepK = fmodf(k * 3.0f, 1.0f);
+      float f = sf * (0.85f + 0.35f * stepK);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      v->phase2 += TAU * (f * 1.498f) * AUDIO_INV_SR;
+      float clunk = expf(-stepK / 0.16f) * (sinf(v->phase) * 0.8f + sinf(v->phase2) * 0.55f);
+      float servo = bq_step(&v->flt1, sinf(v->phase * 2.0f) + n * 0.45f) * 0.65f;
+      float hiss = bq_step(&v->flt2, n) * expf(-(1.0f - k) / 0.25f) * 0.35f;
+      out = (clunk + servo + hiss) * (1.0f - k * 0.35f) * atk * 0.42f;
     } break;
     default: break;
   }
@@ -700,12 +759,16 @@ static void synth_render_frames(float *stereoOut, int nframes) {
     g_synth.urban    += (g_synth.targetUrban    - g_synth.urban)    * smooth;
     g_synth.fire     += (g_synth.targetFire     - g_synth.fire)     * smooth;
     g_synth.combat   += (g_synth.targetCombat   - g_synth.combat)   * (smooth * 0.15f);
+    g_synth.rain     += (g_synth.targetRain     - g_synth.rain)     * smooth;
+    g_synth.blizzard += (g_synth.targetBlizzard - g_synth.blizzard) * smooth;
 
     float L = 0.0f, R = 0.0f;
 
-    // 1. Stereo Wind over Golden Wheat / Urban Canyon Wind-Tunnel
+    // 1. Stereo Wind + Rain / Arctic Blizzard Weather Beds
     float wAmp = g_synth.wind;
     float uMix = g_synth.urban;
+    float rAmp = g_synth.rain;
+    float bAmp = g_synth.blizzard;
     for (int ch = 0; ch < 2; ch++) {
       float wn = synth_noise();
       float lfo = 0.58f + 0.42f * clampf(bq_step(&g_synth.windLfo[ch], synth_noise()) * 14.0f, -1.0f, 1.0f);
@@ -713,6 +776,17 @@ static void synth_render_frames(float *stereoOut, int nframes) {
                    + bq_step(&g_synth.windHi[ch],  wn) * (lfo * lfo) * 0.042f * (1.0f - uMix * 0.70f);
       float canyon = bq_step(&g_synth.urbanHum[ch], wn) * (0.5f + 0.5f * lfo) * 0.085f * uMix;
       float wv = (rustle + canyon) * wAmp;
+      if (rAmp > 0.01f) {
+        float rn = synth_noise();
+        float drop = (synth_rand01() < 0.0018f * rAmp) ? (rn * 2.8f) : 0.0f;
+        float pat = bq_step(&g_synth.rainMid[ch], rn + drop) * 0.125f + bq_step(&g_synth.rainHi[ch], rn) * 0.042f;
+        wv += pat * rAmp;
+      }
+      if (bAmp > 0.01f) {
+        float bn = synth_noise();
+        float howl = bq_step(&g_synth.blizzWhistle[ch], bn) * (0.55f + 0.45f * lfo) * 0.11f;
+        wv += howl * bAmp;
+      }
       if (ch == 0) L += wv; else R += wv;
     }
 

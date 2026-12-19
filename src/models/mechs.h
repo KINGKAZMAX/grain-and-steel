@@ -39,34 +39,36 @@ typedef struct {
   int dualPod;      // 1 = missile pods on both shoulders
   int forwardWings; // 1 = swept aero wings, 2 = towering artillery racks / furnace vents
   int bigShield;    // 1 = oversized Europa Aegis fortress shield
+  int altForm;      // 0 = Jet Fighter transformation, 1 = Siege Tank transformation
   float scale;
 } ChassisSpec;
 
+// Panoramic Red Alert RTS miniature tactical scale (~0.56x-0.65x hero mechs, ~0.88x-0.92x bosses!)
 static const ChassisSpec CHASSIS_SPECS[CHASSIS_COUNT] = {
-  // 0: VANGUARD-07 (Eastern Commonwealth)
-  {M_ARMOR, M_ARMORL, M_WHITE, M_RED, M_GOLD, M_CYAN, M_FRAME, M_GUN, 1.00f, 1.00f, 0, 0, 0, 0, 1.02f},
-  // 1: ANVIL-IV (Nordic Iron Empire)
-  {M_OLIVE, M_OLIVED, M_STEEL, M_HAZARD, M_GOLD, M_AMBER, M_FRAME, M_GUN, 1.22f, 1.22f, 1, 1, 0, 0, 1.12f},
-  // 2: KESTREL-IX (Neo-Pacific Metroplex)
-  {M_CRIMSON, M_GRAPHITE, M_WHITE, M_STEEL, M_GOLD, M_CYAN, M_FRAME, M_GUN, 0.88f, 0.90f, 0, 0, 1, 0, 0.96f},
-  // 3: SOLARIS-V (Sunsea Coalition Sniper)
-  {M_SAND_ARMOR, M_COBALT, M_WHITE, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 0.82f, 0.84f, 2, 0, 1, 0, 1.00f},
-  // 4: PALADIN-XII (Europa Aegis Union Heavy Shield)
-  {M_ROYAL, M_IVORY, M_WHITE, M_GOLD, M_GOLD, M_EMERALD, M_FRAME, M_GUN, 1.16f, 1.18f, 3, 0, 0, 1, 1.08f},
-  // 5: KILN-VIII (Red Foundry Republic Artillery)
-  {M_RUST_RED, M_CHARCOAL, M_STEEL, M_BRASS, M_FURNACE, M_FURNACE, M_DARK, M_GUN, 1.26f, 1.24f, 4, 1, 2, 0, 1.14f},
+  // 0: VANGUARD-07 (Eastern Commonwealth) -> Transforms into JET FIGHTER
+  {M_ARMOR, M_ARMORL, M_WHITE, M_RED, M_GOLD, M_CYAN, M_FRAME, M_GUN, 1.00f, 1.00f, 0, 0, 0, 0, 0, 0.56f},
+  // 1: ANVIL-IV (Nordic Iron Empire) -> Transforms into SIEGE TANK
+  {M_OLIVE, M_OLIVED, M_STEEL, M_HAZARD, M_GOLD, M_AMBER, M_FRAME, M_GUN, 1.22f, 1.22f, 1, 1, 0, 0, 1, 0.64f},
+  // 2: KESTREL-IX (Neo-Pacific Metroplex) -> Transforms into SUPERSONIC JET
+  {M_CRIMSON, M_GRAPHITE, M_WHITE, M_STEEL, M_GOLD, M_CYAN, M_FRAME, M_GUN, 0.88f, 0.90f, 0, 0, 1, 0, 0, 0.52f},
+  // 3: SOLARIS-V (Sunsea Coalition Sniper) -> Transforms into SOLAR JET
+  {M_SAND_ARMOR, M_COBALT, M_WHITE, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 0.82f, 0.84f, 2, 0, 1, 0, 0, 0.58f},
+  // 4: PALADIN-XII (Europa Aegis Union Heavy Shield) -> Transforms into FORTRESS TANK
+  {M_ROYAL, M_IVORY, M_WHITE, M_GOLD, M_GOLD, M_EMERALD, M_FRAME, M_GUN, 1.16f, 1.18f, 3, 0, 0, 1, 1, 0.63f},
+  // 5: KILN-VIII (Red Foundry Republic Artillery) -> Transforms into ARTILLERY TANK
+  {M_RUST_RED, M_CHARCOAL, M_STEEL, M_BRASS, M_FURNACE, M_FURNACE, M_DARK, M_GUN, 1.26f, 1.24f, 4, 1, 2, 0, 1, 0.65f},
   // 6: Enemy Scout
-  {M_E_ARMOR, M_E_DARK, M_STEEL, M_E_STRIPE, M_E_STRIPE, M_E_VISOR, M_DARK, M_GUN, 0.86f, 0.86f, 0, 0, 0, 0, 0.88f},
+  {M_E_ARMOR, M_E_DARK, M_STEEL, M_E_STRIPE, M_E_STRIPE, M_E_VISOR, M_DARK, M_GUN, 0.86f, 0.86f, 0, 0, 0, 0, 0, 0.48f},
   // 7: Enemy Bruiser
-  {M_E_ARMOR, M_E_DARK, M_E_STRIPE, M_RED, M_GOLD, M_E_VISOR, M_FRAME, M_GUN, 1.15f, 1.15f, 1, 0, 0, 0, 1.08f},
+  {M_E_ARMOR, M_E_DARK, M_E_STRIPE, M_RED, M_GOLD, M_E_VISOR, M_FRAME, M_GUN, 1.15f, 1.15f, 1, 0, 0, 0, 1, 0.58f},
   // 8: Enemy Sniper
-  {M_GRAPHITE, M_E_DARK, M_STEEL, M_E_VISOR, M_COPPER, M_E_VISOR, M_DARK, M_GUN, 0.82f, 0.82f, 2, 0, 0, 0, 0.96f},
+  {M_GRAPHITE, M_E_DARK, M_STEEL, M_E_VISOR, M_COPPER, M_E_VISOR, M_DARK, M_GUN, 0.82f, 0.82f, 2, 0, 0, 0, 0, 0.50f},
   // 9: Boss COLOSSUS-OMEGA
-  {M_BOSS_ARMOR, M_E_ARMOR, M_STEEL, M_RED, M_GOLD, M_BOSS_CORE, M_DARK, M_GUN, 1.28f, 1.26f, 1, 1, 1, 0, 1.38f},
+  {M_BOSS_ARMOR, M_E_ARMOR, M_STEEL, M_RED, M_GOLD, M_BOSS_CORE, M_DARK, M_GUN, 1.28f, 1.26f, 1, 1, 1, 0, 1, 0.88f},
   // 10: Boss PHARAOH-TITAN (Sunsea Desert Boss)
-  {M_COBALT, M_GOLD, M_SAND_ARMOR, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 1.24f, 1.22f, 2, 1, 1, 1, 1.42f},
+  {M_COBALT, M_GOLD, M_SAND_ARMOR, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 1.24f, 1.22f, 2, 1, 1, 1, 0, 0.86f},
   // 11: Boss TSAR-VULCAN (Red Foundry Ultimate Boss)
-  {M_CHARCOAL, M_RUST_RED, M_BRASS, M_FURNACE, M_GOLD, M_FURNACE, M_DARK, M_GUN, 1.34f, 1.32f, 4, 1, 2, 0, 1.46f}
+  {M_CHARCOAL, M_RUST_RED, M_BRASS, M_FURNACE, M_GOLD, M_FURNACE, M_DARK, M_GUN, 1.34f, 1.32f, 4, 1, 2, 0, 1, 0.92f}
 };
 
 typedef struct {
@@ -337,6 +339,7 @@ typedef struct {
   float hipP[2], hipR[2], knee[2], footX[2];
   float shP[2], shR[2], elbow[2];
   float wing;
+  float transformK; // 0.0 = Upright Biped Mech, 1.0 = Transformed Jet Fighter / Siege Tank!
   int aim; V3 aimAt;
 } MechPose;
 
@@ -355,11 +358,25 @@ static void leg_ik(float Hh, float *hipP, float *knee) {
 
 static void mech_xf(const MechPose *p, ChassisType ch, MechXf *x) {
   float ms = CHASSIS_SPECS[ch].scale;
+  int altForm = CHASSIS_SPECS[ch].altForm;
+  float tk = clampf(p->transformK, 0.0f, 1.0f);
+  float te = tk * tk * (3.0f - 2.0f * tk);
+  float torsoZ = (altForm == 1) ? lerpf(7.0f, 2.0f, te) : 7.0f;
+  float headZ  = (altForm == 0) ? lerpf(33.0f, 24.5f, te) : lerpf(33.0f, 29.0f, te);
   x->pelvis = xf(m3mul(rotZ(p->yaw), m3mul(rotY(p->pitch), rotX(p->roll))), p->pos);
-  x->torso  = xf_child(x->pelvis, vmul(v3(0, 0, 7), ms), m3mul(rotZ(p->torsoYaw), rotY(p->torsoPitch)));
-  x->head   = xf_child(x->torso,  vmul(v3(2, 0, 33), ms), m3mul(rotZ(p->headYaw), rotY(p->headPitch)));
+  x->torso  = xf_child(x->pelvis, vmul(v3(0, 0, torsoZ), ms), m3mul(rotZ(p->torsoYaw), rotY(p->torsoPitch)));
+  x->head   = xf_child(x->torso,  vmul(v3(2, 0, headZ), ms), m3mul(rotZ(p->headYaw), rotY(p->headPitch)));
   x->pack   = xf_child(x->torso,  vmul(v3(-12, 0, 20), ms), m3id());
   float wa = lerpf(-1.42f, 0.30f, p->wing), sw = lerpf(0.0f, -0.35f, p->wing);
+  if (altForm == 0 && te > 0.01f) {
+    // Sleek horizontal swept-delta jet fighter wings!
+    wa = lerpf(wa, -0.04f, te);
+    sw = lerpf(sw, -0.48f, te);
+  } else if (altForm == 1 && te > 0.01f) {
+    // Heavy side armored skirt fins in tank mode
+    wa = lerpf(wa, -0.85f, te);
+    sw = lerpf(sw, 0.10f, te);
+  }
   for (int s = 0; s < 2; s++) {
     float sg = s ? 1.0f : -1.0f;
     x->thigh[s] = xf_child(x->pelvis, vmul(v3(0, sg * 11, -HIP_DROP), ms), m3mul(rotX(sg * p->hipR[s]), rotY(-p->hipP[s])));
@@ -414,28 +431,35 @@ static void mech_draw(const MechXf *x, ChassisType ch, int shadowOnly) {
   mscale = 1.0f;
 }
 
-// Compute complete procedural pose for walking, crouching, hovering, dashing, and aiming!
+// Compute complete procedural pose for walking, crouching, hovering, dashing, transforming (Jet/Tank), and aiming!
 static void mech_compute_pose(MechPose *p, ChassisType ch, float gx, float gy, float alt,
                               float yaw, float torsoYaw, float walkPhase, float moveSpeed,
                               float crouchK, float airK, float pitchIn, float rollIn,
-                              float wingK, float recoil, int aim, V3 aimAt) {
+                              float wingK, float recoil, float transformK, int aim, V3 aimAt) {
   memset(p, 0, sizeof *p);
   float ms = CHASSIS_SPECS[ch].scale;
+  int altForm = CHASSIS_SPECS[ch].altForm;
+  float tk = clampf(transformK, 0.0f, 1.0f);
+  float te = tk * tk * (3.0f - 2.0f * tk);
+
   float hipBase = lerpf(62.0f, 34.0f, crouchK);
-  float walkBob = (1.0f - airK) * clampf(moveSpeed / 70.0f, 0.0f, 1.0f) * fabsf(cosf(walkPhase)) * 4.5f;
+  float walkBob = (1.0f - airK) * (1.0f - te) * clampf(moveSpeed / 70.0f, 0.0f, 1.0f) * fabsf(cosf(walkPhase)) * 4.5f;
   float hipH = lerpf(hipBase - walkBob, 60.0f, airK);
   float hp, kn; leg_ik(hipH, &hp, &kn);
 
-  p->pos = v3(gx, gy, (ANKLE_H + hipH + HIP_DROP) * ms + alt);
+  float baseZ = (ANKLE_H + hipH + HIP_DROP) * ms + alt;
+  float altZ  = (altForm == 0 ? 34.0f : 19.0f) * ms + alt;
+  p->pos = v3(gx, gy, lerpf(baseZ, altZ, te));
   p->yaw = yaw;
-  p->pitch = pitchIn;
-  p->roll = rollIn;
-  p->torsoYaw = torsoYaw;
-  p->torsoPitch = 0.05f + 0.36f * crouchK + 0.12f * airK + 0.08f * clampf(moveSpeed / 90.0f, 0.0f, 1.0f);
-  p->headYaw = clampf(torsoYaw * 0.45f, -0.55f, 0.55f);
-  p->headPitch = 0.25f * crouchK;
+  p->pitch = lerpf(pitchIn, altForm == 0 ? (1.42f + pitchIn * 0.35f) : (pitchIn * 0.25f), te);
+  p->roll = lerpf(rollIn, altForm == 0 ? (rollIn * 1.45f) : (rollIn * 0.2f), te);
+  p->torsoYaw = (altForm == 0) ? lerpf(torsoYaw, 0.0f, te) : torsoYaw;
+  p->torsoPitch = lerpf(0.05f + 0.36f * crouchK + 0.12f * airK + 0.08f * clampf(moveSpeed / 90.0f, 0.0f, 1.0f),
+                        altForm == 0 ? 0.06f : 0.14f, te);
+  p->headYaw = clampf(p->torsoYaw * 0.45f, -0.55f, 0.55f);
+  p->headPitch = lerpf(0.25f * crouchK, altForm == 0 ? -0.45f : 0.08f, te);
 
-  float stride = clampf(moveSpeed / 65.0f, 0.0f, 1.0f) * (1.0f - airK);
+  float stride = clampf(moveSpeed / 65.0f, 0.0f, 1.0f) * (1.0f - airK) * (1.0f - te);
   float sway = 0.06f * sinf(simT * 2.4f);
   for (int s = 0; s < 2; s++) {
     float ph = walkPhase + (s ? PI : 0.0f);
@@ -445,20 +469,45 @@ static void mech_compute_pose(MechPose *p, ChassisType ch, float gx, float gy, f
     float walkKnee = kn + lift * 0.85f;
     float airHip = (s == 0) ? (-0.28f + sway - pitchIn * 0.5f) : (0.48f - sway - pitchIn * 0.5f);
     float airKnee = (s == 0) ? 0.60f : 1.08f;
-    p->hipP[s]  = lerpf(walkHip, airHip, airK);
-    p->knee[s]  = lerpf(walkKnee, airKnee, airK);
-    p->hipR[s]  = lerpf(0.13f + 0.08f * crouchK, 0.20f, airK);
-    p->footX[s] = lerpf(-sw * 0.3f, 0.55f, airK);
+    float bipHip = lerpf(walkHip, airHip, airK);
+    float bipKnee = lerpf(walkKnee, airKnee, airK);
+    float bipHipR = lerpf(0.13f + 0.08f * crouchK, 0.20f, airK);
+    float bipFoot = lerpf(-sw * 0.3f, 0.55f, airK);
+    if (altForm == 0) {
+      // JET FIGHTER: Legs lock straight aft as twin afterburner thruster nacelles!
+      p->hipP[s]  = lerpf(bipHip,  0.04f, te);
+      p->knee[s]  = lerpf(bipKnee, 0.04f, te);
+      p->hipR[s]  = lerpf(bipHipR, 0.04f, te);
+      p->footX[s] = lerpf(bipFoot, -1.42f, te);
+    } else {
+      // SIEGE TANK: Legs splay wide & fold flat into armored crawler sponsons!
+      p->hipP[s]  = lerpf(bipHip,  1.45f, te);
+      p->knee[s]  = lerpf(bipKnee, 2.55f, te);
+      p->hipR[s]  = lerpf(bipHipR, 0.46f, te);
+      p->footX[s] = lerpf(bipFoot, 0.08f, te);
+    }
   }
   // Left shield arm
-  p->shP[0] = lerpf(0.16f + 0.35f * crouchK - sinf(walkPhase) * 0.22f * stride, 0.55f, airK);
-  p->shR[0] = lerpf(0.26f, 0.52f, airK);
-  p->elbow[0] = lerpf(0.45f, 1.05f, airK);
+  float shP0 = lerpf(0.16f + 0.35f * crouchK - sinf(walkPhase) * 0.22f * stride, 0.55f, airK);
+  float shR0 = lerpf(0.26f, 0.52f, airK);
+  float elb0 = lerpf(0.45f, 1.05f, airK);
+  if (altForm == 0) {
+    // Tuck shield flush under nose fuselage as aerodynamic belly cowl
+    p->shP[0] = lerpf(shP0, -1.40f, te);
+    p->shR[0] = lerpf(shR0, 0.06f, te);
+    p->elbow[0] = lerpf(elb0, 0.08f, te);
+  } else {
+    // Swing shield across tank turret front as heavy armor glacis/dozer!
+    p->shP[0] = lerpf(shP0, 1.38f, te);
+    p->shR[0] = lerpf(shR0, -0.15f, te);
+    p->elbow[0] = lerpf(elb0, 0.22f, te);
+  }
   // Right weapon arm
   p->shP[1] = 0.14f + 0.35f * crouchK - recoil * 0.38f;
-  p->shR[1] = 0.24f;
+  p->shR[1] = lerpf(0.24f, altForm == 0 ? 0.05f : 0.14f, te);
   p->elbow[1] = aim ? (0.22f + recoil * 0.26f) : 0.42f;
-  p->wing = wingK;
+  p->wing = (altForm == 0) ? maxf(wingK, te) : lerpf(wingK, 0.22f, te);
+  p->transformK = tk;
   p->aim = aim;
   p->aimAt = aimAt;
 }

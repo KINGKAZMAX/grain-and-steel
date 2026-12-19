@@ -27,7 +27,10 @@ enum {
   M_SAND_ARMOR, M_COPPER, M_COBALT, M_PLASMA,
   M_IVORY, M_ROYAL, M_EMERALD,
   M_RUST_RED, M_CHARCOAL, M_BRASS, M_FURNACE,
-  M_SANDSTONE, M_SANDSTONED, M_SNOW_ROOF, M_SNOW_PINE, M_PALM_LEAF
+  M_SANDSTONE, M_SANDSTONED, M_SNOW_ROOF, M_SNOW_PINE, M_PALM_LEAF,
+  // Living World: School, Village Cottages, Civilians, Umbrellas & Traffic Vehicles
+  M_STUCCO, M_TILE_ROOF, M_SCHOOL_BUS, M_CIV_STUDENT, M_CIV_JACKET, M_CIV_FARMER,
+  M_UMBRELLA_R, M_UMBRELLA_B, M_HEADLIGHT, M_TAILLIGHT, M_CLOCK_FACE, M_TRUCK_BOX, M_HAIR
 };
 
 static void mats_init(void) {
@@ -143,31 +146,56 @@ static void mats_init(void) {
   mat_set(M_SNOW_ROOF,   0xe4ecf4, 0.25f, 16, 0.0f, 0.35f);
   mat_set(M_SNOW_PINE,   0xd0dfea, 0.20f, 14, 0.0f, 0.30f);
   mat_set(M_PALM_LEAF,   0x4c9436, 0.12f, 12, 0.0f, 0.30f);
+
+  // Living World: School, Cottages, Civilians, Umbrellas & Traffic
+  mat_set(M_STUCCO,      0xede2cb, 0.10f, 10, 0.0f, 0.24f);
+  mat_set(M_TILE_ROOF,   0xb84a2c, 0.18f, 14, 0.0f, 0.26f);
+  mat_set(M_SCHOOL_BUS,  0xf0b220, 0.55f, 30, 0.0f, 0.40f);
+  mat_set(M_CIV_STUDENT, 0x243b68, 0.10f, 10, 0.0f, 0.28f);
+  mat_set(M_CIV_JACKET,  0x2c787e, 0.12f, 12, 0.0f, 0.28f);
+  mat_set(M_CIV_FARMER,  0x466896, 0.08f, 10, 0.0f, 0.24f);
+  mat_set(M_UMBRELLA_R,  0xdd3438, 0.45f, 24, 0.0f, 0.35f);
+  mat_set(M_UMBRELLA_B,  0x36a2e8, 0.45f, 24, 0.0f, 0.35f);
+  mat_set(M_HEADLIGHT,   0xfff2ba, 0.00f,  1, 0.35f, 0.00f);
+  mat_set(M_TAILLIGHT,   0xff2c24, 0.00f,  1, 0.45f, 0.00f);
+  mat_set(M_CLOCK_FACE,  0xf8f4e2, 0.15f, 12, 0.25f, 0.10f);
+  mat_set(M_TRUCK_BOX,   0xd6dee6, 0.35f, 22, 0.0f, 0.35f);
+  mat_set(M_HAIR,        0x261e18, 0.12f, 12, 0.0f, 0.20f);
 }
 
-// Adjust city window & streetlight emissive intensity based on TimeOfDay
+// Adjust city/school/cottage windows, streetlights & car headlights from live nightFactor (covers Night, Dusk, Rain & Storm!)
 static void mats_update_tod(void) {
-  if (curTod == TOD_DAY) {
+  float nf = clampf(nightFactor, 0.0f, 1.0f);
+  if (nf < 0.20f) {
     mats[M_BGLASS_LIT].emis  = 0.0f;
     mats[M_BGLASS_WARM].emis = 0.0f;
     mats[M_LAMP_GLOW].emis   = 0.25f;
     mats[M_NEON_CYAN].emis   = 1.15f;
     mats[M_NEON_PINK].emis   = 1.15f;
     mats[M_NEON_AMBER].emis  = 1.15f;
-  } else if (curTod == TOD_DUSK) {
-    mats[M_BGLASS_LIT].emis  = 0.75f;
-    mats[M_BGLASS_WARM].emis = 1.25f;
-    mats[M_LAMP_GLOW].emis   = 1.80f;
-    mats[M_NEON_CYAN].emis   = 1.85f;
-    mats[M_NEON_PINK].emis   = 1.85f;
-    mats[M_NEON_AMBER].emis  = 1.85f;
+    mats[M_HEADLIGHT].emis   = 0.25f;
+    mats[M_TAILLIGHT].emis   = 0.35f;
+    mats[M_CLOCK_FACE].emis  = 0.15f;
+  } else if (nf < 0.75f) {
+    mats[M_BGLASS_LIT].emis  = 0.78f;
+    mats[M_BGLASS_WARM].emis = 1.32f;
+    mats[M_LAMP_GLOW].emis   = 1.85f;
+    mats[M_NEON_CYAN].emis   = 1.90f;
+    mats[M_NEON_PINK].emis   = 1.90f;
+    mats[M_NEON_AMBER].emis  = 1.90f;
+    mats[M_HEADLIGHT].emis   = 1.95f;
+    mats[M_TAILLIGHT].emis   = 1.65f;
+    mats[M_CLOCK_FACE].emis  = 0.85f;
   } else {
     mats[M_BGLASS_LIT].emis  = 1.35f;
-    mats[M_BGLASS_WARM].emis = 1.75f;
+    mats[M_BGLASS_WARM].emis = 1.80f;
     mats[M_LAMP_GLOW].emis   = 2.60f;
     mats[M_NEON_CYAN].emis   = 2.50f;
     mats[M_NEON_PINK].emis   = 2.50f;
     mats[M_NEON_AMBER].emis  = 2.40f;
+    mats[M_HEADLIGHT].emis   = 2.65f;
+    mats[M_TAILLIGHT].emis   = 2.15f;
+    mats[M_CLOCK_FACE].emis  = 1.35f;
   }
 }
 

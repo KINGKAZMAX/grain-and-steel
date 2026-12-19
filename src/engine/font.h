@@ -83,6 +83,7 @@ static const uint8_t *font5x7_glyph(char ch) {
   static const uint8_t g_pipe[7]  = {0x04,0x04,0x04,0x04,0x04,0x04,0x04};
   static const uint8_t g_star[7]  = {0x04,0x15,0x0E,0x1F,0x0E,0x15,0x04};
   static const uint8_t g_amp[7]   = {0x0C,0x12,0x14,0x08,0x15,0x12,0x0D};
+  static const uint8_t g_dollar[7]= {0x04,0x0F,0x14,0x0E,0x05,0x1E,0x04};
   static const uint8_t g_digits[10][7] = {
     {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, // 0
     {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}, // 1
@@ -131,7 +132,7 @@ static const uint8_t *font5x7_glyph(char ch) {
     case '-': return g_minus; case '.': return g_dot; case '/': return g_slash;
     case ':': return g_colon; case '[': return g_lbr; case ']': return g_rbr;
     case '>': return g_gt; case '<': return g_lt; case '=': return g_eq;
-    case '|': return g_pipe; case '*': return g_star; case '&': return g_amp;
+    case '|': return g_pipe; case '*': return g_star; case '&': return g_amp; case '$': return g_dollar;
     default: return g_space;
   }
 }

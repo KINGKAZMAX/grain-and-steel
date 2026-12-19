@@ -41,7 +41,7 @@ reel: build/grain_and_steel
 web: src/web_main.c src/engine/*.h src/world/*.h src/models/*.h src/fx/*.h src/audio/*.h src/game/*.h
 	emcc -std=c11 -O3 -ffast-math -Isrc src/web_main.c \
 	  -s MODULARIZE=1 -s EXPORT_NAME=createGrainAndSteel \
-	  -s ALLOW_MEMORY_GROWTH=1 -s INITIAL_MEMORY=67108864 -s STACK_SIZE=2097152 \
+	  -s ALLOW_MEMORY_GROWTH=1 -s INITIAL_MEMORY=100663296 -s STACK_SIZE=2097152 \
 	  -s EXPORTED_RUNTIME_METHODS='["HEAPU8","HEAPF32"]' \
 	  -o web/grain_and_steel.js
 	ls -lh web/grain_and_steel.js web/grain_and_steel.wasm

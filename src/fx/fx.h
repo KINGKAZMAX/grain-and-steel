@@ -626,4 +626,122 @@ static void fx_draw_all(void) {
   }
 }
 
+// ---------------------------------------------------------------- Dynamic Weather Overlay (Rain, Snow, Storm Lightning)
+static void fx_blend_px(int sx, int sy, float r, float g, float b, float a, float emAdd) {
+  if ((unsigned)sx >= W || (unsigned)sy >= H) return;
+  fb[sy][sx][0] = lerpf(fb[sy][sx][0], r, a);
+  fb[sy][sx][1] = lerpf(fb[sy][sx][1], g, a);
+  fb[sy][sx][2] = lerpf(fb[sy][sx][2], b, a);
+  if (emAdd > em[sy][sx]) em[sy][sx] = emAdd;
+}
+
+static void fx_draw_lightning_seg(float x0, float y0, float x1, float y1, float bright, int thick) {
+  int n = (int)maxf(fabsf(x1 - x0), fabsf(y1 - y0)) + 1;
+  if (n > 220) n = 220;
+  for (int i = 0; i <= n; i++) {
+    float u = i / (float)n;
+    int sx = (int)lroundf(x0 + (x1 - x0) * u);
+    int sy = (int)lroundf(y0 + (y1 - y0) * u);
+    fx_blend_px(sx, sy, 2.6f * bright, 2.9f * bright, 3.6f * bright, 0.96f, 1.65f * bright);
+    if (thick) {
+      fx_blend_px(sx - 1, sy, 0.85f * bright, 1.35f * bright, 2.20f * bright, 0.72f, 1.1f * bright);
+      fx_blend_px(sx + 1, sy, 0.85f * bright, 1.35f * bright, 2.20f * bright, 0.72f, 1.1f * bright);
+    }
+  }
+}
+
+static void fx_draw_weather(float t) {
+  if (curWeather == WTH_CLEAR) return;
+
+  if (curWeather == WTH_RAIN || curWeather == WTH_STORM) {
+    int storm = (curWeather == WTH_STORM);
+    int count = storm ? (W < 420 ? 190 : 280) : (W < 420 ? 125 : 185);
+    float windTilt = storm ? -0.44f : -0.24f;
+    float fallSpd  = storm ? 430.0f : 310.0f;
+    float baseLen  = storm ? 12.0f  : 8.5f;
+
+    for (int i = 0; i < count; i++) {
+      uint32_t h = hash32((uint32_t)i * 747796405u + 2891336453u);
+      float depth = 0.55f + 0.45f * rnd01(h);
+      float rx0 = rnd01(h * 1664525u + 13u) * (W + 80.0f) - 40.0f;
+      float ry0 = rnd01(h * 22695477u + 97u) * (H + 60.0f);
+      float spd = fallSpd * depth;
+      float px = fmodf(rx0 - camX * (0.45f + 0.55f * depth) + t * spd * windTilt + 100000.0f, (float)(W + 60)) - 30.0f;
+      float py = fmodf(ry0 - camY * (0.45f + 0.55f * depth) + t * spd + 100000.0f, (float)(H + 30)) - 15.0f;
+      int len = (int)(baseLen * depth);
+      float al = (storm ? 0.34f : 0.25f) * depth;
+      float rr = 0.62f + stormFlashK * 0.8f, rg = 0.76f + stormFlashK * 0.9f, rb = 0.96f + stormFlashK * 1.1f;
+      for (int s = 0; s < len; s++) {
+        int sx = (int)(px - windTilt * s);
+        int sy = (int)(py - s);
+        float k = 1.0f - (float)s / (float)(len + 1);
+        fx_blend_px(sx, sy, rr, rg, rb, al * k, 0.0f);
+      }
+      // Crisp animated ground raindrop splash rings!
+      if ((i & 3) == 0) {
+        float phase = fmodf(t * (storm ? 5.2f : 3.8f) + rnd01(h + 77u) * 9.0f, 1.0f);
+        if (phase < 0.32f) {
+          float spx = fmodf(rnd01(h * 9781u + 3u) * W * 2.0f - camX + 100000.0f, (float)W);
+          float spy = fmodf(rnd01(h * 40503u + 11u) * H * 2.0f - camY + 100000.0f, (float)H);
+          int rad = 1 + (int)(phase * 7.5f);
+          float sa = (1.0f - phase / 0.32f) * (storm ? 0.42f : 0.30f);
+          int cx = (int)spx, cy = (int)spy;
+          fx_blend_px(cx - rad, cy, rr, rg, rb, sa, 0.0f);
+          fx_blend_px(cx + rad, cy, rr, rg, rb, sa, 0.0f);
+          fx_blend_px(cx, cy - maxf(1, rad / 2), rr, rg, rb, sa * 0.8f, 0.0f);
+          fx_blend_px(cx, cy + maxf(1, rad / 2), rr, rg, rb, sa * 0.8f, 0.0f);
+        }
+      }
+    }
+
+    // Jagged forked lightning bolt during storm flashes!
+    if (storm && stormFlashK > 0.14f) {
+      float bright = clampf((stormFlashK - 0.12f) * 1.45f, 0.0f, 1.0f);
+      uint32_t st = lightningSeed * 1664525u + 1013904223u;
+      float bx = lightningSX + ((int)(st & 31) - 16) * 0.7f;
+      float by = 0.0f;
+      int segs = 9;
+      for (int s = 1; s <= segs; s++) {
+        st = st * 1664525u + 1013904223u;
+        float u = s / (float)segs;
+        float nx = lerpf(bx, lightningSX, u * 0.55f) + (((int)((st >> 8) & 255) / 127.5f) - 1.0f) * 16.0f * (1.0f - u * 0.4f);
+        float ny = lightningSY * u;
+        fx_draw_lightning_seg(bx, by, nx, ny, bright, s < 7);
+        // Side fork branches
+        if (s == 3 || s == 5 || s == 6) {
+          st = st * 1664525u + 1013904223u;
+          float fdir = ((st >> 16) & 1) ? 1.0f : -1.0f;
+          float fx1 = nx + fdir * (14.0f + ((st >> 8) & 15));
+          float fy1 = ny + 14.0f + ((st >> 12) & 15);
+          fx_draw_lightning_seg(nx, ny, fx1, fy1, bright * 0.72f, 0);
+          float fx2 = fx1 + fdir * 10.0f;
+          float fy2 = fy1 + 12.0f;
+          fx_draw_lightning_seg(fx1, fy1, fx2, fy2, bright * 0.45f, 0);
+        }
+        bx = nx; by = ny;
+      }
+    }
+  } else if (curWeather == WTH_SNOW) {
+    int count = (W < 420) ? 115 : 165;
+    for (int i = 0; i < count; i++) {
+      uint32_t h = hash32((uint32_t)i * 2654435761u + 97u);
+      float depth = 0.45f + 0.55f * rnd01(h);
+      float rx0 = rnd01(h * 1664525u + 5u) * (W + 80.0f);
+      float ry0 = rnd01(h * 22695477u + 31u) * (H + 60.0f);
+      float sway = sinf(t * (1.6f + depth * 1.4f) + i * 0.9f) * 11.0f * depth;
+      float px = fmodf(rx0 - camX * (0.4f + 0.6f * depth) + t * (28.0f * depth) + sway + 100000.0f, (float)(W + 20)) - 10.0f;
+      float py = fmodf(ry0 - camY * (0.4f + 0.6f * depth) + t * (44.0f * depth) + 100000.0f, (float)(H + 20)) - 10.0f;
+      int sx = (int)px, sy = (int)py;
+      float al = 0.48f + 0.42f * depth;
+      float cR = 0.88f, cG = 0.94f, cB = 1.04f;
+      fx_blend_px(sx, sy, cR, cG, cB, al, 0.08f);
+      if (depth > 0.78f) {
+        fx_blend_px(sx + 1, sy, cR, cG, cB, al * 0.78f, 0.05f);
+        fx_blend_px(sx, sy + 1, cR, cG, cB, al * 0.78f, 0.05f);
+        fx_blend_px(sx + 1, sy + 1, cR, cG, cB, al * 0.55f, 0.0f);
+      }
+    }
+  }
+}
+
 #endif // FX_FX_H

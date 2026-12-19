@@ -116,6 +116,9 @@ static void post_tonemap_rows(int y0, int y1, int wid, void *ctx) {
   (void)wid; (void)ctx;
   float fk = clampf(fadeK, 0.0f, 1.0f);
   float fl = clampf(flashK, 0.0f, 0.30f); // never wash out frame (>0.3 destroys contrast)
+  float sf = clampf(stormFlashK, 0.0f, 0.85f);
+  float sfR = sf * 0.28f, sfG = sf * 0.34f, sfB = sf * 0.48f;
+  float sfMul = 1.0f + sf * 0.65f;
   for (int y = y0; y < y1; y++) {
     for (int x = 0; x < W; x++) {
       float th = stip(x, y);
@@ -125,9 +128,9 @@ static void post_tonemap_rows(int y0, int y1, int wid, void *ctx) {
         float q = floorf(minf(gm, 1.5f) * 5.0f + th) * (0.2f / gm);
         gr *= q; gg *= q; gb *= q;
       }
-      float r = fb[y][x][0] + gr + fl;
-      float g = fb[y][x][1] + gg + fl;
-      float b = fb[y][x][2] + gb + fl;
+      float r = fb[y][x][0] * sfMul + gr + fl + sfR;
+      float g = fb[y][x][1] * sfMul + gg + fl + sfG;
+      float b = fb[y][x][2] * sfMul + gb + fl + sfB;
 
       // Exact voxel-pixel-film highlight soft shoulder: straight up to 0.6, then V = 0.6 + 0.4 * e / (1 + 0.68 * e)
       float m = maxf(r, maxf(g, b));

@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
   float fpsSmooth = 60.0f;
 
   while (running) {
-    int dashPress = 0, pdPress = 0;
+    int dashPress = 0, pdPress = 0, xformPress = 0;
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_QUIT) { running = 0; }
@@ -160,7 +160,6 @@ int main(int argc, char **argv) {
         mouseSY = clampf((float)ev.motion.y, 0.0f, (float)(H - 1));
       } else if (ev.type == SDL_MOUSEBUTTONDOWN) {
         if (ev.button.button == SDL_BUTTON_LEFT) {
-          lmb = 1;
           if (g_game.state == GS_TITLE) {
             int by = 12 + 62 + 8;
             for (int i = 0; i < 6; i++) {
@@ -169,6 +168,10 @@ int main(int argc, char **argv) {
             }
             synth_play(SFX_UI_CLICK, 0.7f, 0.0f, 1.1f);
             game_start_mission(g_game.titleSel, g_pl.ch, TOD_DAY, 0);
+          } else if (g_game.state == GS_PLAYING && hud_handle_sidebar_click((int)mouseSX, (int)mouseSY)) {
+            // Consumed by Red Alert right sidebar!
+          } else {
+            lmb = 1;
           }
         }
         if (ev.button.button == SDL_BUTTON_RIGHT) rmb = 1;
@@ -202,6 +205,13 @@ int main(int argc, char **argv) {
           mats_update_tod();
           game_toast_id((StrId)(STR_TOD_TOAST_DAY + curTod), 1.8f);
           synth_play(SFX_UI_CLICK, 0.5f, 0.0f, 1.15f);
+        } else if (k == SDLK_v) {
+          core_set_weather((WeatherType)((curWeather + 1) % WTH_COUNT));
+          mats_update_tod();
+          game_toast_id((StrId)(STR_WTH_TOAST_CLEAR + curWeather), 2.2f);
+          synth_play(SFX_UI_CLICK, 0.55f, 0.0f, 1.15f);
+        } else if (k == SDLK_f && g_game.state == GS_PLAYING) {
+          xformPress = 1;
         } else if (k >= SDLK_1 && k <= SDLK_6) {
           int ci = (int)(k - SDLK_1);
           player_set_chassis((ChassisType)ci);
@@ -226,7 +236,7 @@ int main(int argc, char **argv) {
           if (k == SDLK_LSHIFT || k == SDLK_RSHIFT) dashPress = 1;
           if (k == SDLK_e || k == SDLK_q) pdPress = 1;
           if (k == SDLK_g && g_game.sandboxMode) { g_game.wave++; spawn_mission_wave(5, g_game.wave); }
-          if (k >= SDLK_F1 && k <= SDLK_F5) { game_start_mission((int)(k - SDLK_F1), g_pl.ch, TOD_DAY, 0); }
+          if (k >= SDLK_F1 && k <= SDLK_F6) { game_start_mission((int)(k - SDLK_F1), g_pl.ch, TOD_DAY, 0); }
         } else if (g_game.state == GS_PAUSED) {
           if (k == SDLK_ESCAPE || k == SDLK_p) { g_game.state = GS_PLAYING; synth_play(SFX_UI_CLICK, 0.5f, 0, 1.1f); }
           if (k == SDLK_r) game_start_mission(g_game.mission, g_pl.ch, curTod, 1);
@@ -255,6 +265,7 @@ int main(int argc, char **argv) {
     in.jumpHold = ks[SDL_SCANCODE_SPACE] ? 1 : 0;
     in.dashPress = dashPress;
     in.pdPress = pdPress;
+    in.transformPress = xformPress;
     in.mouseSX = mouseSX;
     in.mouseSY = mouseSY;
 
@@ -268,7 +279,7 @@ int main(int argc, char **argv) {
     int steps = 0;
     while (accum >= DT && steps < 3) {
       game_step(in);
-      in.dashPress = 0; in.pdPress = 0;
+      in.dashPress = 0; in.pdPress = 0; in.transformPress = 0;
       accum -= DT; steps++;
     }
     if (steps == 0 && g_game.state == GS_TITLE) game_step(in);

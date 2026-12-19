@@ -1,4 +1,6 @@
-// WebAssembly Entrypoint for GRAIN & STEEL — Epoch 2089 (6 Nations, 6 Mechs, Multi-Nation BGM, Bilingual ZH-TW / EN).
+// WebAssembly Entrypoint for GRAIN & STEEL v3 — Epoch 2089
+// (4096x3072 Mega-Worlds, School/City/Village, Living Humans & Traffic, Rain/Snow/Storm Lightning,
+//  18-Part Jet/Tank Mech Transformation, Red Alert Sidebar UI, 6-Nation BGM, Bilingual ZH-TW/EN).
 #include <emscripten.h>
 #include "game/hud.h"
 
@@ -21,17 +23,18 @@ void web_init(int isMobile, int audioSampleRate) {
   synth_init_sr(audioSampleRate > 0 ? audioSampleRate : 48000);
   game_init_title();
   memset(&g_web_in, 0, sizeof g_web_in);
-  g_web_in.mouseSX = W * 0.5f;
+  g_web_in.mouseSX = W * 0.4f;
   g_web_in.mouseSY = H * 0.5f;
   g_web_accum = 0.0f;
 }
 
 EMSCRIPTEN_KEEPALIVE
-void web_set_input(float mx, float my, int fire1, int fire2, int jump, int dash, int pd, float aimX, float aimY) {
+void web_set_input(float mx, float my, int fire1, int fire2, int jump, int dash, int pd, int xform, float aimX, float aimY) {
   g_web_in.moveX = mx; g_web_in.moveY = my;
   g_web_in.firePrimary = fire1; g_web_in.fireSecondary = fire2; g_web_in.jumpHold = jump;
-  if (dash) g_web_in.dashPress = 1;
-  if (pd)   g_web_in.pdPress = 1;
+  if (dash)  g_web_in.dashPress = 1;
+  if (pd)    g_web_in.pdPress = 1;
+  if (xform) g_web_in.transformPress = 1;
   g_web_in.mouseSX = clampf(aimX, 0.0f, (float)(W - 1));
   g_web_in.mouseSY = clampf(aimY, 0.0f, (float)(H - 1));
 }
@@ -45,7 +48,7 @@ void web_step_and_render(float dtSec, float fpsNow) {
   int steps = 0;
   while (g_web_accum >= DT && steps < 2) {
     game_step(g_web_in);
-    g_web_in.dashPress = 0; g_web_in.pdPress = 0;
+    g_web_in.dashPress = 0; g_web_in.pdPress = 0; g_web_in.transformPress = 0;
     g_web_accum -= DT; steps++;
   }
   if (steps == 0 && g_game.state == GS_TITLE) game_step(g_web_in);
@@ -72,18 +75,27 @@ float *web_render_audio(int nframes) {
   return g_web_audio_buf;
 }
 
+// Returns 1 if click was consumed by Red Alert right sidebar during GS_PLAYING
+EMSCRIPTEN_KEEPALIVE
+int web_click_sidebar(int sx, int sy) {
+  if (g_game.state != GS_PLAYING) return 0;
+  return hud_handle_sidebar_click(sx, sy);
+}
+
 EMSCRIPTEN_KEEPALIVE uint8_t *web_get_fb_ptr(void) { return (uint8_t *)out32; }
-EMSCRIPTEN_KEEPALIVE int web_get_width(void)  { return W; }
-EMSCRIPTEN_KEEPALIVE int web_get_height(void) { return H; }
-EMSCRIPTEN_KEEPALIVE int web_get_state(void)  { return (int)g_game.state; }
-EMSCRIPTEN_KEEPALIVE int web_get_chassis(void){ return (int)g_pl.ch; }
-EMSCRIPTEN_KEEPALIVE int web_get_tod(void)    { return (int)curTod; }
-EMSCRIPTEN_KEEPALIVE int web_get_quality(void){ return g_quality; }
-EMSCRIPTEN_KEEPALIVE int web_get_ai(void)     { return g_game.autoPilot; }
-EMSCRIPTEN_KEEPALIVE int web_get_music(void)  { return g_synth.musicEnabled; }
-EMSCRIPTEN_KEEPALIVE int web_get_muted(void)  { return g_synth.muted; }
-EMSCRIPTEN_KEEPALIVE int web_get_lang(void)   { return (int)g_lang; }
-EMSCRIPTEN_KEEPALIVE int web_get_map(void)    { return (int)curMap; }
+EMSCRIPTEN_KEEPALIVE int web_get_width(void)   { return W; }
+EMSCRIPTEN_KEEPALIVE int web_get_height(void)  { return H; }
+EMSCRIPTEN_KEEPALIVE int web_get_state(void)   { return (int)g_game.state; }
+EMSCRIPTEN_KEEPALIVE int web_get_chassis(void) { return (int)g_pl.ch; }
+EMSCRIPTEN_KEEPALIVE int web_get_tod(void)     { return (int)curTod; }
+EMSCRIPTEN_KEEPALIVE int web_get_weather(void) { return (int)curWeather; }
+EMSCRIPTEN_KEEPALIVE int web_get_altmode(void) { return g_pl.altMode ? (CHASSIS_SPECS[g_pl.ch].altForm + 1) : 0; }
+EMSCRIPTEN_KEEPALIVE int web_get_quality(void) { return g_quality; }
+EMSCRIPTEN_KEEPALIVE int web_get_ai(void)      { return g_game.autoPilot; }
+EMSCRIPTEN_KEEPALIVE int web_get_music(void)   { return g_synth.musicEnabled; }
+EMSCRIPTEN_KEEPALIVE int web_get_muted(void)   { return g_synth.muted; }
+EMSCRIPTEN_KEEPALIVE int web_get_lang(void)    { return (int)g_lang; }
+EMSCRIPTEN_KEEPALIVE int web_get_map(void)     { return g_game.mission; }
 
 EMSCRIPTEN_KEEPALIVE
 void web_cmd(int cmd, int arg) {
@@ -152,18 +164,18 @@ void web_cmd(int cmd, int arg) {
           game_start_mission(hit, g_pl.ch, TOD_DAY, 0);
         }
       } else if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
-        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 4) ? (g_game.mission + 1) : g_game.mission;
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 5) ? (g_game.mission + 1) : g_game.mission;
         game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
       }
     } break;
     case 13:
       if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
-        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 4) ? (g_game.mission + 1) : g_game.mission;
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 5) ? (g_game.mission + 1) : g_game.mission;
         game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
       }
       break;
     case 14:
-      if (g_game.state == GS_PLAYING) { g_game.wave++; spawn_mission_wave(5, g_game.wave); }
+      if (g_game.state == GS_PLAYING) { g_game.wave++; spawn_mission_wave(g_game.mission, g_game.wave); }
       break;
     case 15:
       if (g_game.state == GS_TITLE) {
@@ -178,15 +190,25 @@ void web_cmd(int cmd, int arg) {
       }
       break;
     case 17: {
-      // Switch nation / map live!
-      MapId m = (MapId)(((arg % MAP_COUNT) + MAP_COUNT) % MAP_COUNT);
-      game_start_mission((int)m, g_pl.ch, curTod, 0);
+      int m = ((arg % 6) + 6) % 6;
+      game_start_mission(m, g_pl.ch, TOD_DAY, 0);
     } break;
     case 18:
-      // Toggle Traditional Chinese / English live!
       g_lang = (g_lang == LANG_ZH) ? LANG_EN : LANG_ZH;
       game_toast_id(STR_TOAST_LANG_SWITCH, 1.8f);
       synth_play(SFX_UI_CLICK, 0.55f, 0, 1.25f);
+      break;
+    case 19:
+      // Cycle or set weather (Clear / Rain / Snow / Storm)!
+      if (arg < 0) core_set_weather((WeatherType)((curWeather + 1) % WTH_COUNT));
+      else core_set_weather((WeatherType)(arg % WTH_COUNT));
+      mats_update_tod();
+      game_toast_id((StrId)(STR_WTH_TOAST_CLEAR + curWeather), 2.2f);
+      synth_play(SFX_UI_CLICK, 0.55f, 0, 1.15f);
+      break;
+    case 20:
+      // Toggle 18-part Mech Transformation (Biped <-> Jet Fighter / Siege Tank)!
+      if (g_game.state == GS_PLAYING) player_toggle_transform();
       break;
     default: break;
   }

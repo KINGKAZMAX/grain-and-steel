@@ -15,7 +15,9 @@ typedef enum {
   BSTYLE_SILO = 5,      // Cylindrical metallic grain / refinery silo
   BSTYLE_SANDFORT = 6,  // Sunsea Coalition sandstone fortress with copper dome
   BSTYLE_FOUNDRY = 7,   // Red Foundry brutalist steel mill with twin smokestacks & furnace glow
-  BSTYLE_COUNT = 8
+  BSTYLE_SCHOOL = 8,    // Two-story cream-stucco School Hall with terracotta roof & central clock tower!
+  BSTYLE_COTTAGE = 9,   // Countryside village farmhouse with red pitched roof & smoking chimney!
+  BSTYLE_COUNT = 10
 } BldgStyle;
 
 enum { BSTATE_INTACT = 0, BSTATE_DAMAGED, BSTATE_COLLAPSING, BSTATE_RUBBLE };
@@ -38,7 +40,7 @@ typedef struct {
   int neonMat;      // M_NEON_CYAN, M_NEON_PINK, M_NEON_AMBER, M_FURNACE, or 0
 } Building;
 
-#define MAX_BLDGS 72
+#define MAX_BLDGS 96
 static Building bldgs[MAX_BLDGS];
 static int nBldgs;
 
@@ -279,6 +281,77 @@ static Model *build_bldg_foundry(int damaged) {
   mfinish(m); return m;
 }
 
+static Model *build_bldg_school(int damaged) {
+  Model *m = mnew(-34, 34, -18, 18, 0, 68);
+  // Warm cream neoclassical school building + red brick foundation + terracotta pitched roof
+  mbox(m, -32, 32, -14, 14, 0, 32, M_STUCCO, 0);
+  mbox(m, -32.6f, 32.6f, -14.6f, 14.6f, 0, 6, M_BRICK, 0);
+  // Pitched terracotta roof over left & right classroom wings
+  for (int z = 0; z < 11; z++) {
+    float inset = z * 1.15f;
+    mbox(m, -33 + inset * 0.4f, 33 - inset * 0.4f, -15.5f + inset, 15.5f - inset, 32 + z, 33.2f + z, M_TILE_ROOF, 0);
+  }
+  // Tall sunlit classroom windows (2 stories, front & back)
+  for (int x = -28; x <= 22; x += 8) {
+    if (x >= -6 && x <= 4) continue; // central portico
+    for (int floor = 0; floor < 2; floor++) {
+      float z0 = 9.0f + floor * 11.0f;
+      int wmat = ((x + floor * 3) & 1) ? M_BGLASS_WARM : M_BGLASS;
+      mbox(m, (float)x, (float)(x + 5), 12.8f, 14.6f, z0, z0 + 7.0f, wmat, 0);
+      mbox(m, (float)x, (float)(x + 5), -14.6f, -12.8f, z0, z0 + 7.0f, wmat, 0);
+    }
+  }
+  // Grand arched school portico + front entrance steps + blue campus banner
+  mbox(m, -9, 9, 12, 17.5f, 0, 17, M_STUCCO, 0);
+  mbox(m, -5, 5, 16.0f, 17.8f, 1, 11, M_WOODD, 0);
+  mbox(m, -9.4f, 9.4f, 15.5f, 17.9f, 13.5f, 16.2f, M_COBALT, 0);
+  // Central Clock Tower rising above roof + glowing round clock dial + copper bell spire!
+  mbox(m, -8, 8, -8, 8, 32, 54, M_STUCCO, 0);
+  mbox(m, -8.5f, 8.5f, -8.5f, 8.5f, 41, 43, M_BRICK, 0);
+  mell(m, 0, 8.2f, 48.0f, 4.2f, 1.4f, 4.2f, M_CLOCK_FACE, 0);
+  mbox(m, -0.6f, 0.6f, 8.6f, 9.6f, 48.0f, 51.0f, M_DARK, 0); // clock minute hand
+  mbox(m, 0.0f, 2.8f, 8.6f, 9.6f, 47.4f, 48.6f, M_DARK, 0);  // clock hour hand
+  for (int z = 0; z < 11; z++) {
+    float r = 9.2f - z * 0.82f;
+    mbox(m, -r, r, -r, r, 54 + z, 55.2f + z, M_TILE_ROOF, 0);
+  }
+  mcap(m, v3(0, 0, 62), v3(0, 0, 67), 0.9f, M_GOLD, 0);
+  if (damaged) {
+    mell(m, 18, 8, 28, 12, 10, 12, 0, 2);
+    mell(m, 18, 8, 28, 15, 13, 15, M_DARK, 1);
+    mcap(m, v3(14, 6, 20), v3(22, 12, 34), 1.0f, M_REBAR, 0);
+  }
+  mfinish(m); return m;
+}
+
+static Model *build_bldg_cottage(int damaged) {
+  Model *m = mnew(-20, 20, -16, 16, 0, 38);
+  // Warm countryside stucco cottage with timber trim, pitched red roof, porch & stone chimney
+  mbox(m, -16, 16, -12, 12, 0, 18, M_STUCCO, 0);
+  mbox(m, -16.5f, 16.5f, -12.5f, 12.5f, 0, 4, M_CONCD, 0);
+  // Timber corner beams
+  for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2)
+    mbox(m, sx * 15.2f - 1.2f, sx * 15.2f + 1.2f, sy * 11.2f - 1.2f, sy * 11.2f + 1.2f, 4, 18, M_WOODD, 0);
+  // Pitched terracotta roof
+  for (int z = 0; z < 12; z++) {
+    float inset = z * 1.05f;
+    mbox(m, -17.5f, 17.5f, -13.5f + inset, 13.5f - inset, 18 + z, 19.2f + z, M_TILE_ROOF, 0);
+  }
+  // Brick chimney
+  mbox(m, 7, 12, -5, 0, 20, 36, M_BRICK, 0);
+  mbox(m, 6.5f, 12.5f, -5.5f, 0.5f, 35, 37, M_BRICKD, 0);
+  // Warm glowing village windows & wooden door
+  mbox(m, -11, -5, 11.2f, 12.6f, 7, 13.5f, M_BGLASS_WARM, 0);
+  mbox(m,   5, 11, 11.2f, 12.6f, 7, 13.5f, M_BGLASS_WARM, 0);
+  mbox(m, -2.5f, 2.5f, 11.4f, 12.6f, 1, 11, M_WOOD, 0);
+  mbox(m, -4.5f, 4.5f, 12.0f, 15.5f, 11, 13, M_WOODD, 0); // cozy porch awning
+  if (damaged) {
+    mell(m, -8, 6, 20, 10, 9, 10, 0, 2);
+    mell(m, -8, 6, 20, 12, 11, 12, M_DARK, 1);
+  }
+  mfinish(m); return m;
+}
+
 static void buildings_models_build(void) {
   B_intact[BSTYLE_TOWER]     = build_bldg_tower(0);
   B_damaged[BSTYLE_TOWER]    = build_bldg_tower(1);
@@ -311,6 +384,14 @@ static void buildings_models_build(void) {
   B_intact[BSTYLE_FOUNDRY]   = build_bldg_foundry(0);
   B_damaged[BSTYLE_FOUNDRY]  = build_bldg_foundry(1);
   B_rubble[BSTYLE_FOUNDRY]   = build_bldg_rubble(24, 18, M_CHARCOAL);
+
+  B_intact[BSTYLE_SCHOOL]    = build_bldg_school(0);
+  B_damaged[BSTYLE_SCHOOL]   = build_bldg_school(1);
+  B_rubble[BSTYLE_SCHOOL]    = build_bldg_rubble(30, 15, M_STUCCO);
+
+  B_intact[BSTYLE_COTTAGE]   = build_bldg_cottage(0);
+  B_damaged[BSTYLE_COTTAGE]  = build_bldg_cottage(1);
+  B_rubble[BSTYLE_COTTAGE]   = build_bldg_rubble(16, 12, M_STUCCO);
 }
 
 static void buildings_clear(void) {
@@ -319,16 +400,19 @@ static void buildings_clear(void) {
 }
 
 static float bldg_scale_for(BldgStyle style) {
+  // Classic Red Alert panoramic diorama scale so entire city blocks, school campuses & villages shine in one view!
   switch (style) {
-    case BSTYLE_TOWER:     return 1.88f;
-    case BSTYLE_APARTMENT: return 1.28f;
-    case BSTYLE_WAREHOUSE: return 1.22f;
-    case BSTYLE_RADAR:     return 1.18f;
-    case BSTYLE_BARN:      return 1.20f;
-    case BSTYLE_SILO:      return 1.18f;
-    case BSTYLE_SANDFORT:  return 1.32f;
-    case BSTYLE_FOUNDRY:   return 1.36f;
-    default: return 1.0f;
+    case BSTYLE_TOWER:     return 1.16f;
+    case BSTYLE_APARTMENT: return 0.78f;
+    case BSTYLE_WAREHOUSE: return 0.76f;
+    case BSTYLE_RADAR:     return 0.78f;
+    case BSTYLE_BARN:      return 0.74f;
+    case BSTYLE_SILO:      return 0.72f;
+    case BSTYLE_SANDFORT:  return 0.80f;
+    case BSTYLE_FOUNDRY:   return 0.84f;
+    case BSTYLE_SCHOOL:    return 0.84f;
+    case BSTYLE_COTTAGE:   return 0.72f;
+    default: return 0.72f;
   }
 }
 
@@ -349,6 +433,8 @@ static int add_building(BldgStyle style, float x, float y, int isObj) {
     case BSTYLE_SILO:      b->hx = 14 * sc; b->hy = 14 * sc; b->h =  60 * sc; b->maxHp = 130; b->neonMat = 0; break;
     case BSTYLE_SANDFORT:  b->hx = 23 * sc; b->hy = 19 * sc; b->h =  54 * sc; b->maxHp = 240; b->neonMat = M_NEON_AMBER; break;
     case BSTYLE_FOUNDRY:   b->hx = 25 * sc; b->hy = 19 * sc; b->h =  78 * sc; b->maxHp = 270; b->neonMat = M_FURNACE; break;
+    case BSTYLE_SCHOOL:    b->hx = 33 * sc; b->hy = 16 * sc; b->h =  64 * sc; b->maxHp = 240; b->neonMat = M_BGLASS_WARM; break;
+    case BSTYLE_COTTAGE:   b->hx = 17 * sc; b->hy = 13 * sc; b->h =  34 * sc; b->maxHp = 110; b->neonMat = M_BGLASS_WARM; break;
     default: break;
   }
   b->hp = b->maxHp;
@@ -397,8 +483,8 @@ static void buildings_draw_all(int shadowOnly, float t) {
     if (!shadowOnly && b->state != BSTATE_RUBBLE && nightFactor > 0.1f && b->neonMat) {
       if (b->style == BSTYLE_TOWER) {
         add_light(v3(b->x, b->y + b->hy + 10.0f, 104.0f), 0.35f * nightFactor, 1.1f * nightFactor, 1.35f * nightFactor, 110.0f);
-      } else if (b->style == BSTYLE_APARTMENT) {
-        add_light(v3(b->x, b->y + b->hy + 6.0f, 12.0f), 1.25f * nightFactor, 0.85f * nightFactor, 0.25f * nightFactor, 85.0f);
+      } else if (b->style == BSTYLE_APARTMENT || b->style == BSTYLE_SCHOOL || b->style == BSTYLE_COTTAGE) {
+        add_light(v3(b->x, b->y + b->hy + 6.0f, 14.0f), 1.15f * nightFactor, 0.80f * nightFactor, 0.28f * nightFactor, b->style == BSTYLE_SCHOOL ? 105.0f : 78.0f);
       } else if (b->style == BSTYLE_FOUNDRY) {
         float pulse = 0.8f + 0.2f * sinf(t * 9.0f + i);
         add_light(v3(b->x, b->y + b->hy + 8.0f, 18.0f), 1.5f * pulse, 0.65f * pulse, 0.20f * pulse, 105.0f);
