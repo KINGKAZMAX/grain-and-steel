@@ -1,5 +1,6 @@
-// GRAIN & STEEL — Epoch 2089 (6 Nations, 6 Mechs, 5 Mega-Biomes, Multi-Nation BGM, Bilingual ZH-TW / EN)
-// WebAssembly + WebAudio + Desktop/Mobile Dual-Control Controller
+// GRAIN & STEEL v3 — Epoch 2089
+// 4096x3072 Mega-Worlds, School/City/Village, Living Humans & Traffic, Rain/Snow/Storm Lightning,
+// 18-Part Jet/Tank Transformation, Red Alert Right Sidebar UI, 6-Nation BGM, Bilingual ZH-TW / EN!
 (() => {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
@@ -15,67 +16,68 @@
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
   if (isTouchDevice) document.body.classList.add('touch-on');
 
-  // Complete Bilingual UI Dictionary (Default: Traditional Chinese, live-toggleable to English)
   const UI_TEXT = {
     0: { // Traditional Chinese (LANG_ZH)
-      title: '麥浪鐵甲 · GRAIN & STEEL — 紀元2089純代碼體素機甲戰',
+      title: '麥浪鐵甲 · GRAIN & STEEL — 紀元2089紅警全景變形機甲戰',
       menu: '選單',
       langBtn: '繁/EN',
+      xform: ['變形', '戰機', '坦克'],
+      wth: ['晴朗', '降雨', '降雪', '雷暴'],
       tod: ['晴日', '黃昏', '夜戰'],
-      ai: 'AI觀戰',
-      qual: ['流暢', '均衡', '極致'],
+      ai: 'AI',
       sfx: '音效',
       bgm: '配樂',
       touch: '觸控',
       shot: '截圖',
       fs: '全螢幕',
-      hint: 'WASD 移動 · 滑鼠瞄準 · 左鍵主炮 · 右鍵副武器 · 空白鍵懸停/重踏 · Shift 衝刺 · E 特殊近防 · 1-6 六國機甲 · L 繁/英 · B 配樂 · T 晝夜 · O AI觀戰',
-      audioBanner: '🔊 點擊螢幕任意位置開啟即時合成音效與六國戰區配樂',
-      move: '移動', fire: '主炮', msl: '副武', fly: '懸停', dash: '衝刺', pd: '空爆',
-      maps: ['東境麥田', '北歐跨橋', '新太夜都', '沙海綠洲', '赤紅鋼城'],
-      mapsShort: ['東境', '北歐', '新太', '沙海', '赤紅'],
-      deckMapHdr: '五大戰區快速部署',
-      deckMechHdr: '六國機甲即時換裝',
-      deckTip: '滑動戰場畫面直接瞄準開火 · 左搖桿移動 · 右鍵發射副武與技能',
+      hint: 'WASD 移動 · 滑鼠瞄準 · 左鍵開火 · 右鍵副武 · F 變形(戰機/坦克) · V 雨雪雷暴 · T 晝夜 · 1-6 機甲 · L 繁/英 · 點擊右側紅警欄亦可操控',
+      audioBanner: '🔊 點擊螢幕任意位置開啟即時合成雨雪雷鳴、變形音效與六國配樂',
+      move: '移動', fire: '主炮', msl: '副武', fly: '懸停', xformLbl: '變形', pd: '近防',
+      maps: ['1 星野城鄉學園', '2 東境麥海農村', '3 北歐斷橋學鎮', '4 新太霓虹雷暴', '5 沙海烈日綠洲', '6 赤紅暴雪鋼城'],
+      mapsShort: ['星野學園', '東境農村', '北歐雨橋', '新太雷暴', '沙海綠洲', '赤紅暴雪'],
+      deckMapHdr: '六大全景戰區（4096×3072）',
+      deckMechHdr: '六國可變形機甲（戰機 / 坦克）',
+      deckTip: '點擊右側紅警欄圖示可一鍵變形/切天氣 · 滑動戰場瞄準開火',
       mechs: [
-        '1 東境·蒼穹07',
-        '2 北歐·鐵砧IV',
-        '3 新太·赤隼IX',
-        '4 沙海·烈陽V',
-        '5 歐盟·聖騎XII',
-        '6 赤紅·雷錘VIII'
+        '1 東境·蒼穹07[戰機]',
+        '2 北歐·鐵砧IV[坦克]',
+        '3 新太·赤隼IX[戰機]',
+        '4 沙海·烈陽V[戰機]',
+        '5 歐盟·聖騎12[坦克]',
+        '6 赤紅·雷錘8[坦克]'
       ],
-      mechsShort: ['蒼穹07', '鐵砧IV', '赤隼IX', '烈陽V', '聖騎XII', '雷錘VIII']
+      mechsShort: ['蒼穹07', '鐵砧IV', '赤隼IX', '烈陽V', '聖騎12', '雷錘8']
     },
     1: { // English (LANG_EN)
-      title: 'GRAIN & STEEL — Epoch 2089 Procedural Voxel-Pixel Mech Combat',
+      title: 'GRAIN & STEEL — Epoch 2089 Red Alert Voxel Transform Mech War',
       menu: 'MENU',
       langBtn: 'EN/繁',
+      xform: ['XFORM', 'JET', 'TANK'],
+      wth: ['CLEAR', 'RAIN', 'SNOW', 'STORM'],
       tod: ['DAY', 'DUSK', 'NIGHT'],
-      ai: 'AI DEMO',
-      qual: ['FAST', 'BAL', 'ULTRA'],
+      ai: 'AI',
       sfx: 'SFX',
       bgm: 'BGM',
       touch: 'TOUCH',
       shot: 'SHOT',
       fs: 'FULL',
-      hint: 'WASD Move · Mouse Aim · LMB Primary · RMB Secondary · Space Hover/Stomp · Shift Dash · E Special/PD · 1-6 Mechs · L ZH/EN · B BGM · T Time · O AI',
-      audioBanner: '🔊 Tap anywhere to enable Real-Time Synthesized SFX & 6-Nation BGM',
-      move: 'MOVE', fire: 'FIRE', msl: 'ALT', fly: 'FLY', dash: 'DASH', pd: 'SPEC',
-      maps: ['Eastern Wheat', 'Nordic Bridge', 'Neo-Pacific', 'Sunsea Oasis', 'Red Foundry'],
-      mapsShort: ['East', 'Nordic', 'Pacific', 'Sunsea', 'Foundry'],
-      deckMapHdr: '5 NATIONAL THEATERS',
-      deckMechHdr: '6 NATIONAL MECHS',
-      deckTip: 'Drag battlefield to aim & fire · Left stick moves · Right buttons fire specials',
+      hint: 'WASD Move · Mouse Aim · LMB Fire · RMB Alt · F Transform (Jet/Tank) · V Weather · T Day/Night · 1-6 Mechs · L ZH/EN · Click Right Sidebar!',
+      audioBanner: '🔊 Tap anywhere to enable Real-Time Rain/Thunder/Transform SFX & 6-Nation BGM',
+      move: 'MOVE', fire: 'FIRE', msl: 'ALT', fly: 'FLY', xformLbl: 'XFORM', pd: 'PD',
+      maps: ['1 Grand City/School', '2 Eastern Village', '3 Nordic Rain Town', '4 Pacific Storm', '5 Sunsea Oasis', '6 Foundry Blizzard'],
+      mapsShort: ['Grand', 'Eastern', 'Nordic', 'Pacific', 'Sunsea', 'Foundry'],
+      deckMapHdr: '6 MEGA THEATERS (4096x3072)',
+      deckMechHdr: '6 TRANSFORMING MECHS (JET / TANK)',
+      deckTip: 'Tap Red Alert sidebar icons for Transform/Weather · Drag battlefield to aim',
       mechs: [
-        '1 EC VANGUARD-07',
-        '2 NI ANVIL-IV',
-        '3 NP KESTREL-IX',
-        '4 SC SOLARIS-V',
-        '5 EA PALADIN-XII',
-        '6 RF KILN-VIII'
+        '1 VANGUARD [JET]',
+        '2 ANVIL-IV [TANK]',
+        '3 KESTREL [JET]',
+        '4 SOLARIS [JET]',
+        '5 PALADIN [TANK]',
+        '6 KILN-8 [TANK]'
       ],
-      mechsShort: ['VANG-07', 'ANVIL-IV', 'KEST-IX', 'SOLAR-V', 'PAL-XII', 'KILN-VIII']
+      mechsShort: ['VANG-07', 'ANVL-IV', 'KEST-IX', 'SOLAR-V', 'PAL-12', 'KILN-8']
     }
   };
 
@@ -89,13 +91,12 @@
 
   // Input state
   const keys = Object.create(null);
-  let aimSX = 192, aimSY = 108;
+  let aimSX = 150, aimSY = 108;
   let mouseL = 0, mouseR = 0;
   let joyX = 0, joyY = 0;
   let tFire = 0, tMsl = 0, tFly = 0;
-  let pendingDash = 0, pendingPD = 0;
+  let pendingDash = 0, pendingPD = 0, pendingXform = 0;
 
-  // WebAudio real-time procedural C synth bridge (works on iOS Safari, Android Chrome & Desktop)
   function unlockAudio() {
     if (!mod) return;
     if (!audioCtx) {
@@ -124,9 +125,7 @@
       proc.connect(audioCtx.destination);
       audioStarted = true;
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     audioBanner.classList.add('hidden');
   }
 
@@ -210,7 +209,7 @@
       document.getElementById('lbl-fire').textContent = dict.fire;
       document.getElementById('lbl-msl').textContent = dict.msl;
       document.getElementById('lbl-fly').textContent = dict.fly;
-      document.getElementById('lbl-dash').textContent = dict.dash;
+      document.getElementById('lbl-xform').textContent = dict.xformLbl;
       document.getElementById('lbl-pd').textContent = dict.pd;
     }
 
@@ -229,8 +228,15 @@
     const tod = mod._web_get_tod();
     document.getElementById('tb-tod').textContent = dict.tod[tod] || dict.tod[0];
 
-    const q = mod._web_get_quality();
-    document.getElementById('tb-qual').textContent = dict.qual[q] || dict.qual[1];
+    const wth = mod._web_get_weather ? mod._web_get_weather() : 0;
+    const wthBtn = document.getElementById('tb-wth');
+    wthBtn.textContent = dict.wth[wth] || dict.wth[0];
+    wthBtn.classList.toggle('active', wth > 0);
+
+    const am = mod._web_get_altmode ? mod._web_get_altmode() : 0;
+    const xfBtn = document.getElementById('tb-xform');
+    xfBtn.textContent = dict.xform[am] || dict.xform[0];
+    xfBtn.classList.toggle('active', am > 0);
 
     document.getElementById('tb-ai').classList.toggle('active', !!mod._web_get_ai());
     document.getElementById('tb-bgm').classList.toggle('active', !!mod._web_get_music());
@@ -256,22 +262,20 @@
     if (!el) return;
     el.addEventListener('click', (e) => { e.stopPropagation(); unlockAudio(); fn(); syncToolbarUI(); });
   }
-  bindBtn('tb-menu', () => mod._web_cmd(11, 0));
-  bindBtn('tb-lang', () => mod._web_cmd(18, 0));
-  bindBtn('tb-tod',  () => mod._web_cmd(3, 0));
-  bindBtn('tb-ai',   () => mod._web_cmd(5, 0));
-  bindBtn('tb-qual', () => mod._web_cmd(4, 0));
-  bindBtn('tb-sfx',  () => mod._web_cmd(7, 0));
-  bindBtn('tb-bgm',  () => mod._web_cmd(6, 0));
+  bindBtn('tb-menu',  () => mod._web_cmd(11, 0));
+  bindBtn('tb-xform', () => mod._web_cmd(20, 0));
+  bindBtn('tb-wth',   () => mod._web_cmd(19, -1));
+  bindBtn('tb-tod',   () => mod._web_cmd(3, 0));
+  bindBtn('tb-lang',  () => mod._web_cmd(18, 0));
+  bindBtn('tb-ai',    () => mod._web_cmd(5, 0));
+  bindBtn('tb-sfx',   () => mod._web_cmd(7, 0));
+  bindBtn('tb-bgm',   () => mod._web_cmd(6, 0));
   bindBtn('tb-touch', () => document.body.classList.toggle('touch-on'));
-  bindBtn('tb-shot', () => saveCrispScreenshot());
+  bindBtn('tb-shot',  () => saveCrispScreenshot());
   bindBtn('tb-fs', () => {
     const el = document.documentElement;
-    if (!document.fullscreenElement) {
-      (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
-    } else {
-      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
-    }
+    if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
+    else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
   });
   selMap.addEventListener('change', (e) => {
     e.stopPropagation(); unlockAudio();
@@ -285,7 +289,7 @@
   });
   audioBanner.addEventListener('click', unlockAudio);
 
-  // ---- Desktop Mouse & Canvas Direct Touch Aiming
+  // ---- Desktop Mouse & Canvas Touch (supports BOTH battlefield aiming AND Red Alert Sidebar direct clicks!)
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', (e) => {
     unlockAudio();
@@ -295,6 +299,8 @@
       const st = mod ? mod._web_get_state() : 0;
       if (st === 0 || st === 3 || st === 4) {
         mod._web_cmd(12, ((sx | 0) << 16) | (sy | 0));
+        syncToolbarUI();
+      } else if (st === 1 && mod._web_click_sidebar && mod._web_click_sidebar(sx | 0, sy | 0)) {
         syncToolbarUI();
       } else {
         mouseL = 1;
@@ -312,7 +318,6 @@
     if (e.button === 2) mouseR = 0;
   });
 
-  // Direct canvas touch: tap mission menu OR drag finger anywhere on battlefield to aim & shoot!
   let aimTouchId = null;
   canvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
@@ -323,6 +328,8 @@
       const st = mod ? mod._web_get_state() : 0;
       if (st === 0 || st === 3 || st === 4) {
         mod._web_cmd(12, ((sx | 0) << 16) | (sy | 0));
+        syncToolbarUI();
+      } else if (st === 1 && mod._web_click_sidebar && mod._web_click_sidebar(sx | 0, sy | 0)) {
         syncToolbarUI();
       } else if (aimTouchId === null) {
         aimTouchId = t.identifier;
@@ -361,15 +368,13 @@
       syncToolbarUI();
     } else if (e.code === 'KeyL') { mod._web_cmd(18, 0); syncToolbarUI(); }
     else if (e.code === 'KeyT')   { mod._web_cmd(3, 0); syncToolbarUI(); }
+    else if (e.code === 'KeyV')   { mod._web_cmd(19, -1); syncToolbarUI(); }
+    else if (e.code === 'KeyF' && st === 1) { pendingXform = 1; syncToolbarUI(); }
     else if (e.code === 'KeyO' || (e.code === 'KeyA' && e.altKey)) { mod._web_cmd(5, 0); syncToolbarUI(); }
     else if (e.code === 'KeyB')   { mod._web_cmd(6, 0); syncToolbarUI(); }
     else if (e.code === 'KeyH')   { hudHidden = !hudHidden; topbar.classList.toggle('hidden', hudHidden); mod._web_cmd(8, 0); }
     else if (e.code === 'F12')    { saveCrispScreenshot(); }
-    else if (e.code === 'F1')     { e.preventDefault(); mod._web_cmd(17, 0); syncToolbarUI(); }
-    else if (e.code === 'F2')     { e.preventDefault(); mod._web_cmd(17, 1); syncToolbarUI(); }
-    else if (e.code === 'F3')     { e.preventDefault(); mod._web_cmd(17, 2); syncToolbarUI(); }
-    else if (e.code === 'F4')     { e.preventDefault(); mod._web_cmd(17, 3); syncToolbarUI(); }
-    else if (e.code === 'F5')     { e.preventDefault(); mod._web_cmd(17, 4); syncToolbarUI(); }
+    else if (e.code >= 'F1' && e.code <= 'F6') { e.preventDefault(); mod._web_cmd(17, parseInt(e.code.slice(1), 10) - 1); syncToolbarUI(); }
     else if (st === 0) {
       if (e.code === 'ArrowUp' || e.code === 'KeyW') mod._web_cmd(15, -1);
       else if (e.code === 'ArrowDown' || e.code === 'KeyS') mod._web_cmd(15, 1);
@@ -391,11 +396,10 @@
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  // ---- Mobile Left Virtual Joystick (360° Smooth Analog Movement)
+  // ---- Mobile Left Virtual Joystick
   const joyMove = document.getElementById('joy-move');
   const joyKnob = document.getElementById('joy-move-knob');
-  let joyTouchId = null;
-  let joyCenterX = 0, joyCenterY = 0;
+  let joyTouchId = null, joyCenterX = 0, joyCenterY = 0;
 
   function updateJoy(cx, cy) {
     const maxR = 44;
@@ -403,40 +407,32 @@
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
     joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-    const nx = dx / maxR, ny = dy / maxR;
-    const dead = 0.14;
+    const nx = dx / maxR, ny = dy / maxR, dead = 0.14;
     joyX = Math.abs(nx) < dead ? 0 : nx;
     joyY = Math.abs(ny) < dead ? 0 : ny;
   }
   joyMove.addEventListener('touchstart', (e) => {
     e.preventDefault(); e.stopPropagation(); unlockAudio();
     const r = joyMove.getBoundingClientRect();
-    joyCenterX = r.left + r.width * 0.5;
-    joyCenterY = r.top + r.height * 0.5;
-    const t = e.changedTouches[0];
-    joyTouchId = t.identifier;
+    joyCenterX = r.left + r.width * 0.5; joyCenterY = r.top + r.height * 0.5;
+    const t = e.changedTouches[0]; joyTouchId = t.identifier;
     updateJoy(t.clientX, t.clientY);
   }, { passive: false });
   joyMove.addEventListener('touchmove', (e) => {
     e.preventDefault(); e.stopPropagation();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
-    }
+    for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
   }, { passive: false });
   function endJoy(e) {
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) {
-        joyTouchId = null; joyX = 0; joyY = 0;
-        joyKnob.style.transform = 'translate(0px, 0px)';
-      }
+    for (const t of e.changedTouches) if (t.identifier === joyTouchId) {
+      joyTouchId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0px, 0px)';
     }
   }
   joyMove.addEventListener('touchend', endJoy, { passive: false });
   joyMove.addEventListener('touchcancel', endJoy, { passive: false });
 
-  // ---- Mobile Tactical Action Buttons (Multi-touch independent)
   function bindHoldTouch(id, onChange) {
     const el = document.getElementById(id);
+    if (!el) return;
     const down = (e) => { e.preventDefault(); e.stopPropagation(); unlockAudio(); el.classList.add('pressed'); onChange(1); };
     const up   = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('pressed'); onChange(0); };
     el.addEventListener('touchstart', down, { passive: false });
@@ -446,24 +442,21 @@
     el.addEventListener('mouseup', up);
     el.addEventListener('mouseleave', up);
   }
-  bindHoldTouch('btn-fire', (v) => { tFire = v; });
-  bindHoldTouch('btn-msl',  (v) => { tMsl = v; });
-  bindHoldTouch('btn-fly',  (v) => { tFly = v; });
-  bindHoldTouch('btn-dash', (v) => { if (v) pendingDash = 1; });
-  bindHoldTouch('btn-pd',   (v) => { if (v) pendingPD = 1; });
+  bindHoldTouch('btn-fire',  (v) => { tFire = v; });
+  bindHoldTouch('btn-msl',   (v) => { tMsl = v; });
+  bindHoldTouch('btn-fly',   (v) => { tFly = v; });
+  bindHoldTouch('btn-xform', (v) => { if (v) pendingXform = 1; });
+  bindHoldTouch('btn-pd',    (v) => { if (v) pendingPD = 1; });
 
-  // ---- Main WASM Boot & 60fps Loop
   async function boot() {
     try {
       loadStatus.textContent = '正在載入純 C11 編譯的 WebAssembly 體素核心...';
       mod = await createGrainAndSteel();
-      const guessSR = 48000;
-      loadStatus.textContent = '正在程序化建構六國機甲、3072×2304 戰區、繁體像素字體與六國配樂...';
-      mod._web_init(isTouchDevice ? 1 : 0, guessSR);
+      loadStatus.textContent = '正在建構 4096×3072 全景世界、變形機甲、校園交通與天氣系統...';
+      mod._web_init(isTouchDevice ? 1 : 0, 48000);
       W = mod._web_get_width();
       H = mod._web_get_height();
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = W; canvas.height = H;
       fbImgData = ctx.createImageData(W, H);
       syncToolbarUI();
       loadEl.classList.add('done');
@@ -483,8 +476,8 @@
         const my = Math.abs(joyY) > 0.01 ? joyY : kbY;
 
         if (isTouchDevice && aimTouchId === null && (Math.abs(joyX) > 0.2 || Math.abs(joyY) > 0.2)) {
-          aimSX = W * 0.5 + joyX * 95;
-          aimSY = H * 0.5 + joyY * 65;
+          aimSX = W * 0.38 + joyX * 85;
+          aimSY = H * 0.50 + joyY * 60;
         }
 
         mod._web_set_input(
@@ -494,10 +487,10 @@
           (keys['Space'] || tFly) ? 1 : 0,
           pendingDash,
           pendingPD,
+          pendingXform,
           aimSX, aimSY
         );
-        pendingDash = 0;
-        pendingPD = 0;
+        pendingDash = 0; pendingPD = 0; pendingXform = 0;
 
         mod._web_step_and_render(dt, fpsSmooth);
 
@@ -508,12 +501,10 @@
         if ((frameCount++ & 31) === 0) {
           syncToolbarUI();
           window.__GS_DEBUG = {
-            fps: Math.round(fpsSmooth),
-            w: W, h: H,
-            state: mod._web_get_state(),
-            lang: mod._web_get_lang(),
-            map: mod._web_get_map(),
-            chassis: mod._web_get_chassis(),
+            fps: Math.round(fpsSmooth), w: W, h: H,
+            state: mod._web_get_state(), lang: mod._web_get_lang(),
+            map: mod._web_get_map(), chassis: mod._web_get_chassis(),
+            weather: mod._web_get_weather(), altmode: mod._web_get_altmode(),
             frames: frameCount
           };
         }
@@ -525,6 +516,5 @@
       loadStatus.textContent = '載入失敗：' + err.message;
     }
   }
-
   boot();
 })();
