@@ -1,0 +1,193 @@
+// WebAssembly Entrypoint for GRAIN & STEEL — Epoch 2089 (6 Nations, 6 Mechs, Multi-Nation BGM, Bilingual ZH-TW / EN).
+#include <emscripten.h>
+#include "game/hud.h"
+
+static PlayerInput g_web_in;
+static float g_web_accum = 0.0f;
+static float g_web_audio_buf[4096 * 2];
+
+EMSCRIPTEN_KEEPALIVE
+void web_init(int isMobile, int audioSampleRate) {
+  g_quality = isMobile ? 0 : 1;
+  g_lang = LANG_ZH; // Default: Traditional Chinese!
+  core_init_luts();
+  field_init();
+  mats_init();
+  jobs_init(1);
+  mechs_build_all();
+  units_models_build();
+  props_models_build();
+  buildings_models_build();
+  synth_init_sr(audioSampleRate > 0 ? audioSampleRate : 48000);
+  game_init_title();
+  memset(&g_web_in, 0, sizeof g_web_in);
+  g_web_in.mouseSX = W * 0.5f;
+  g_web_in.mouseSY = H * 0.5f;
+  g_web_accum = 0.0f;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void web_set_input(float mx, float my, int fire1, int fire2, int jump, int dash, int pd, float aimX, float aimY) {
+  g_web_in.moveX = mx; g_web_in.moveY = my;
+  g_web_in.firePrimary = fire1; g_web_in.fireSecondary = fire2; g_web_in.jumpHold = jump;
+  if (dash) g_web_in.dashPress = 1;
+  if (pd)   g_web_in.pdPress = 1;
+  g_web_in.mouseSX = clampf(aimX, 0.0f, (float)(W - 1));
+  g_web_in.mouseSY = clampf(aimY, 0.0f, (float)(H - 1));
+}
+
+EMSCRIPTEN_KEEPALIVE
+void web_step_and_render(float dtSec, float fpsNow) {
+  if (dtSec > 0.065f) dtSec = 0.065f;
+  if (dtSec < 0.001f) dtSec = 0.016f;
+  float timeScale = g_game.slowMoTimer > 0.0f ? 0.35f : 1.0f;
+  g_web_accum += dtSec * timeScale;
+  int steps = 0;
+  while (g_web_accum >= DT && steps < 2) {
+    game_step(g_web_in);
+    g_web_in.dashPress = 0; g_web_in.pdPress = 0;
+    g_web_accum -= DT; steps++;
+  }
+  if (steps == 0 && g_game.state == GS_TITLE) game_step(g_web_in);
+  game_render_world();
+  hud_draw_all(fpsNow, g_web_in.mouseSX, g_web_in.mouseSY);
+  post_pack_rgba();
+}
+
+EMSCRIPTEN_KEEPALIVE
+void web_set_audio_sr(int sr) {
+  if (sr >= 22050 && sr <= 96000 && sr != g_audio_sr) {
+    int prevMusic = g_synth.musicEnabled, prevMuted = g_synth.muted;
+    BgmTheme prevBgm = g_synth.bgmTheme;
+    synth_init_sr(sr);
+    g_synth.musicEnabled = prevMusic; g_synth.muted = prevMuted; g_synth.bgmTheme = prevBgm;
+  }
+}
+
+EMSCRIPTEN_KEEPALIVE
+float *web_render_audio(int nframes) {
+  if (nframes > 4096) nframes = 4096;
+  if (nframes < 1) return g_web_audio_buf;
+  synth_render_frames(g_web_audio_buf, nframes);
+  return g_web_audio_buf;
+}
+
+EMSCRIPTEN_KEEPALIVE uint8_t *web_get_fb_ptr(void) { return (uint8_t *)out32; }
+EMSCRIPTEN_KEEPALIVE int web_get_width(void)  { return W; }
+EMSCRIPTEN_KEEPALIVE int web_get_height(void) { return H; }
+EMSCRIPTEN_KEEPALIVE int web_get_state(void)  { return (int)g_game.state; }
+EMSCRIPTEN_KEEPALIVE int web_get_chassis(void){ return (int)g_pl.ch; }
+EMSCRIPTEN_KEEPALIVE int web_get_tod(void)    { return (int)curTod; }
+EMSCRIPTEN_KEEPALIVE int web_get_quality(void){ return g_quality; }
+EMSCRIPTEN_KEEPALIVE int web_get_ai(void)     { return g_game.autoPilot; }
+EMSCRIPTEN_KEEPALIVE int web_get_music(void)  { return g_synth.musicEnabled; }
+EMSCRIPTEN_KEEPALIVE int web_get_muted(void)  { return g_synth.muted; }
+EMSCRIPTEN_KEEPALIVE int web_get_lang(void)   { return (int)g_lang; }
+EMSCRIPTEN_KEEPALIVE int web_get_map(void)    { return (int)curMap; }
+
+EMSCRIPTEN_KEEPALIVE
+void web_cmd(int cmd, int arg) {
+  switch (cmd) {
+    case 1:
+      synth_play(SFX_UI_CLICK, 0.7f, 0, 1.15f);
+      game_start_mission(arg, g_pl.ch, TOD_DAY, 0);
+      break;
+    case 2: {
+      int ci = ((arg % 6) + 6) % 6;
+      player_set_chassis((ChassisType)ci);
+      game_toast_id((StrId)(STR_MECH_0_DESC + ci * 3), 2.4f);
+      synth_play(SFX_UI_CLICK, 0.6f, 0, 0.9f + ci * 0.08f);
+    } break;
+    case 3:
+      core_set_tod((TimeOfDay)((curTod + 1) % TOD_COUNT));
+      mats_update_tod();
+      game_toast_id((StrId)(STR_TOD_TOAST_DAY + curTod), 1.8f);
+      synth_play(SFX_UI_CLICK, 0.5f, 0, 1.15f);
+      break;
+    case 4:
+      g_quality = (g_quality + 1) % 3;
+      game_toast_id((StrId)(STR_QUAL_LOW + g_quality), 1.8f);
+      synth_play(SFX_UI_CLICK, 0.5f, 0, 1.1f);
+      break;
+    case 5:
+      g_game.autoPilot = !g_game.autoPilot;
+      game_toast_id(g_game.autoPilot ? STR_TOAST_AI_ON : STR_TOAST_AI_OFF, 2.0f);
+      synth_play(SFX_UI_CLICK, 0.55f, 0, 1.2f);
+      break;
+    case 6:
+      g_synth.musicEnabled = !g_synth.musicEnabled;
+      game_toast_id(g_synth.musicEnabled ? STR_BGM_ON : STR_BGM_OFF, 1.8f);
+      synth_play(SFX_UI_CLICK, 0.5f, 0, 1.0f);
+      break;
+    case 7:
+      g_synth.muted = !g_synth.muted;
+      break;
+    case 8:
+      g_game.hideHud = !g_game.hideHud;
+      break;
+    case 9:
+      if (g_game.state == GS_PLAYING) { g_game.state = GS_PAUSED; synth_play(SFX_UI_CLICK, 0.5f, 0, 0.9f); }
+      else if (g_game.state == GS_PAUSED) { g_game.state = GS_PLAYING; synth_play(SFX_UI_CLICK, 0.5f, 0, 1.1f); }
+      break;
+    case 10:
+      if (g_game.state != GS_TITLE) game_start_mission(g_game.mission, g_pl.ch, curTod, 1);
+      break;
+    case 11:
+      game_init_title();
+      break;
+    case 12: {
+      int cy = arg & 0xFFFF;
+      if (g_game.state == GS_TITLE) {
+        int compact = (W < 420);
+        int by = (compact ? 4 : 12) + (compact ? 48 : 62) + (compact ? 4 : 8);
+        int rowH = compact ? 20 : 23;
+        int hit = -1;
+        for (int i = 0; i < 6; i++) {
+          int oy = by + 6 + i * rowH;
+          if (cy >= oy - 3 && cy <= oy + rowH - 4) { hit = i; break; }
+        }
+        if (hit >= 0) {
+          g_game.titleSel = hit;
+          synth_play(SFX_UI_CLICK, 0.7f, 0, 1.15f);
+          game_start_mission(hit, g_pl.ch, TOD_DAY, 0);
+        }
+      } else if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 4) ? (g_game.mission + 1) : g_game.mission;
+        game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
+      }
+    } break;
+    case 13:
+      if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 4) ? (g_game.mission + 1) : g_game.mission;
+        game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
+      }
+      break;
+    case 14:
+      if (g_game.state == GS_PLAYING) { g_game.wave++; spawn_mission_wave(5, g_game.wave); }
+      break;
+    case 15:
+      if (g_game.state == GS_TITLE) {
+        g_game.titleSel = (g_game.titleSel + (arg < 0 ? 5 : 1)) % 6;
+        synth_play(SFX_UI_CLICK, 0.5f, 0, 1.0f);
+      }
+      break;
+    case 16:
+      if (g_game.state == GS_TITLE) {
+        synth_play(SFX_UI_CLICK, 0.7f, 0, 1.2f);
+        game_start_mission(g_game.titleSel, g_pl.ch, TOD_DAY, 0);
+      }
+      break;
+    case 17: {
+      // Switch nation / map live!
+      MapId m = (MapId)(((arg % MAP_COUNT) + MAP_COUNT) % MAP_COUNT);
+      game_start_mission((int)m, g_pl.ch, curTod, 0);
+    } break;
+    case 18:
+      // Toggle Traditional Chinese / English live!
+      g_lang = (g_lang == LANG_ZH) ? LANG_EN : LANG_ZH;
+      game_toast_id(STR_TOAST_LANG_SWITCH, 1.8f);
+      synth_play(SFX_UI_CLICK, 0.55f, 0, 1.25f);
+      break;
+    default: break;
+  }
+}

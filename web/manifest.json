@@ -1,0 +1,10 @@
+{
+  "name": "麥浪鐵甲 · GRAIN & STEEL — 紀元2089",
+  "short_name": "麥浪鐵甲",
+  "description": "100% 純代碼即時體素像素機甲戰：六大主權陣營、六型國家機甲、3072×2304 五大生態戰區、多國程序化配樂、繁英雙語切換",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#080b10",
+  "theme_color": "#0d131c"
+}

@@ -1,0 +1,629 @@
+// Volumetric depth-buffered particles, Bayer-stippled toon puffs, shock-diamond thruster plumes,
+// tracers, railbeams, homing missiles, RPGs, explosions, water spray, blood splatters, and ground fires.
+#ifndef FX_FX_H
+#define FX_FX_H
+
+#include "../engine/core.h"
+#include "../world/world.h"
+
+enum {
+  P_CHAFF = 0, P_DUST, P_SMOKE, P_FIRE, P_SPARK, P_BLOOD, P_MIST,
+  P_DEBRIS, P_SHELL, P_EMBER, P_STRAW, P_HAT, P_STEAM, P_FLASH,
+  P_WATER_SPRAY, P_RAIL_BEAM
+};
+
+typedef struct {
+  uint8_t type, alive, flag;
+  V3 p, v, p2; // p2 used by P_RAIL_BEAM end point
+  float age, life, size, seed;
+  float c[3];
+} Part;
+
+#define MAXPART 8192
+static Part parts[MAXPART];
+static int partHi;
+static float shakeAmp;
+
+static Part *spawn_part(int type, V3 p, V3 v, float life, float size) {
+  for (int k = 0; k < MAXPART; k++) {
+    int i = (partHi + k) % MAXPART;
+    if (!parts[i].alive) {
+      Part *q = &parts[i]; memset(q, 0, sizeof *q);
+      q->type = (uint8_t)type; q->alive = 1;
+      q->p = p; q->v = v; q->life = life; q->size = size; q->seed = frand();
+      partHi = (i + 1) % MAXPART;
+      return q;
+    }
+  }
+  Part *q = &parts[partHi];
+  partHi = (partHi + 1) % MAXPART;
+  memset(q, 0, sizeof *q);
+  q->type = (uint8_t)type; q->alive = 1;
+  q->p = p; q->v = v; q->life = life; q->size = size; q->seed = frand();
+  return q;
+}
+static inline void pcol(Part *q, uint32_t hex) { hexlin(hex, q->c); }
+
+// ---------------------------------------------------------------- shock rings, ground fires, flash lights
+typedef struct { float x, y, age, life, speed, w, v; } ShockRing;
+#define MAXRING 20
+static ShockRing rings[MAXRING];
+static void add_shock(float x, float y, float speed, float w, float v, float life) {
+  for (int i = 0; i < MAXRING; i++) if (rings[i].life <= 0) {
+    ShockRing r = {x, y, 0, life, speed, w, v}; rings[i] = r; return;
+  }
+}
+
+typedef struct { float x, y, rad, life, age, power; } GFire;
+#define MAXGF 36
+static GFire gfires[MAXGF];
+static void add_gfire(float x, float y, float rad, float life, float power) {
+  int slot = -1;
+  float oldest = -1.0f;
+  for (int i = 0; i < MAXGF; i++) {
+    if (gfires[i].life <= 0.0f) { slot = i; break; }
+    if (gfires[i].age > oldest) { oldest = gfires[i].age; slot = i; }
+  }
+  GFire f = {x, y, rad, life, 0, power};
+  gfires[slot] = f;
+}
+
+typedef struct { V3 p; float r, g, b, rad, age, life; } FlashL;
+#define MAXFL 24
+static FlashL flashes[MAXFL];
+static void add_flash(V3 p, float r, float g, float b, float rad, float life) {
+  for (int i = 0; i < MAXFL; i++) if (flashes[i].life <= 0) {
+    FlashL f = {p, r, g, b, rad, 0, life}; flashes[i] = f; return;
+  }
+}
+
+// ---------------------------------------------------------------- projectiles
+enum { TR_AUTOCANNON = 0, TR_PULSE, TR_RIFLE, TR_TANK_SHELL, TR_ENEMY_CANNON };
+typedef struct {
+  int alive, kind, fromPlayer;
+  V3 p, dir, prevP;
+  float speed, distLeft, damage;
+} Tracer;
+#define MAXTR 320
+static Tracer tracers[MAXTR];
+
+static void fire_tracer(int kind, int fromPlayer, V3 from, V3 dir, float speed, float maxDist, float damage) {
+  for (int i = 0; i < MAXTR; i++) if (!tracers[i].alive) {
+    Tracer *t = &tracers[i];
+    t->alive = 1; t->kind = kind; t->fromPlayer = fromPlayer;
+    t->p = from; t->prevP = from; t->dir = vnorm(dir);
+    t->speed = speed; t->distLeft = maxDist; t->damage = damage;
+    return;
+  }
+}
+
+enum { RK_RPG = 0, RK_HOMING, RK_MORTAR, RK_ENEMY_MISSILE };
+typedef struct {
+  int alive, kind, fromPlayer;
+  int targetType, targetIdx; // optional homing lock (-1 = ground point)
+  V3 p, v, to;
+  float age, life, damage, splashRad;
+} Rocket;
+#define MAXRK 40
+static Rocket rockets[MAXRK];
+
+static void fire_rocket(int kind, int fromPlayer, V3 from, V3 to, V3 v0, float life, float damage, float splashRad, int tType, int tIdx) {
+  for (int i = 0; i < MAXRK; i++) if (!rockets[i].alive) {
+    Rocket *r = &rockets[i];
+    r->alive = 1; r->kind = kind; r->fromPlayer = fromPlayer;
+    r->p = from; r->to = to; r->v = v0; r->age = 0; r->life = life;
+    r->damage = damage; r->splashRad = splashRad;
+    r->targetType = tType; r->targetIdx = tIdx;
+    return;
+  }
+}
+
+static void fx_clear_all(void) {
+  memset(parts, 0, sizeof parts); partHi = 0;
+  memset(rings, 0, sizeof rings);
+  memset(gfires, 0, sizeof gfires);
+  memset(flashes, 0, sizeof flashes);
+  memset(tracers, 0, sizeof tracers);
+  memset(rockets, 0, sizeof rockets);
+  shakeAmp = 0.0f;
+}
+
+// ---------------------------------------------------------------- depth-buffered puff & line drawing
+static void draw_puff(V3 c, float r, const float *col, float alpha, float emis, float glowUnder) {
+  if (r > 13.0f) r = 13.0f;
+  int cx, cy; float cd; proj(c.x, c.y, c.z, &cx, &cy, &cd);
+  int R = (int)ceilf(r);
+  if (cx + R < 0 || cx - R >= W || cy + R < 0 || cy - R >= H) return;
+  float dl[3] = {0, 0, 0};
+  if (emis <= 0.0f && nlights > 0 && r >= 2.2f) dyn_light(c.x, c.y, c.z, NULL, dl);
+  float inv = 1.0f / maxf(r, 0.5f);
+  float maxD = cd + r * 0.55f;
+  for (int dy = -R; dy <= R; dy++) {
+    int sy = cy + dy;
+    if ((unsigned)sy >= H) continue;
+    float ny = (dy + 0.5f) * inv;
+    float ny2 = ny * ny;
+    for (int dx = -R; dx <= R; dx++) {
+      int sx = cx + dx;
+      if ((unsigned)sx >= W) continue;
+      if (maxD <= zb[sy][sx]) continue; // fast early-Z reject before sqrtf & Bayer stipple!
+      float nx = (dx + 0.5f) * inv;
+      float rr = nx * nx + ny2;
+      if (rr >= 1.0f) continue;
+      float nz = sqrtf(1.0f - rr), d = cd + nz * r * 0.55f;
+      if (d <= zb[sy][sx]) continue;
+      float a = alpha * (rr > 0.6f ? 1.0f - (rr - 0.6f) * 1.5f : 1.0f);
+      if (a < 1.0f && a <= stip(sx, sy)) continue;
+      float o[3], e = 0.0f;
+      if (emis > 0.0f) {
+        float k = emis * (0.75f + 0.5f * nz);
+        o[0] = col[0] * k; o[1] = col[1] * k; o[2] = col[2] * k;
+        e = minf(1.2f, emis * 0.5f);
+      } else {
+        float ndl = nx * lsx + ny * lsy + nz * lsz;
+        float band = ndl > 0.35f ? 1.0f : ndl > -0.15f ? 0.62f : 0.30f;
+        float under = glowUnder * maxf(0.0f, ny) * 1.2f;
+        for (int k = 0; k < 3; k++) o[k] = col[k] * (sunCol[k] * band + skyCol[k] * 0.9f + dl[k]);
+        o[0] += under * 1.6f; o[1] += under * 0.55f; o[2] += under * 0.08f;
+      }
+      zb[sy][sx] = d; fb[sy][sx][0] = o[0]; fb[sy][sx][1] = o[1]; fb[sy][sx][2] = o[2];
+      em[sy][sx] = e; ob[sy][sx] = O_FX;
+    }
+  }
+}
+
+static inline void fx_px(V3 p, float r, float g, float b, float e) {
+  int sx, sy; float d; proj(p.x, p.y, p.z, &sx, &sy, &d);
+  put(sx, sy, d, r, g, b, e, O_FX);
+}
+
+static void fx_line(V3 a, V3 b, float r, float g, float bl, float e, int thick) {
+  int ax, ay, bx, by; float ad, bd;
+  proj(a.x, a.y, a.z, &ax, &ay, &ad);
+  proj(b.x, b.y, b.z, &bx, &by, &bd);
+  int n = abs(bx - ax) > abs(by - ay) ? abs(bx - ax) : abs(by - ay);
+  if (n < 1) n = 1; if (n > 460) return;
+  for (int i = 0; i <= n; i++) {
+    float t = i / (float)n;
+    int x = (int)lroundf(ax + (bx - ax) * t);
+    int y = (int)lroundf(ay + (by - ay) * t);
+    float d = ad + (bd - ad) * t;
+    float k = 0.45f + 0.55f * t;
+    put(x, y, d, r * k, g * k, bl * k, e, O_FX);
+    if (thick) put(x, y + 1, d, r * k * 0.7f, g * k * 0.7f, bl * k * 0.7f, e, O_FX);
+  }
+}
+
+// ---------------------------------------------------------------- emitters
+static void fx_chaff(float x, float y, float z, float vx, float vy, float vz, int n, float spread) {
+  static const uint32_t cols[5] = {0xf6cf55, 0xe0a82a, 0xfff0a8, 0xc48a22, 0xd9c070};
+  for (int i = 0; i < n; i++) {
+    Part *q = spawn_part(frand() < 0.25f ? P_STRAW : P_CHAFF,
+                         v3(x + frands() * spread, y + frands() * spread, z + frand() * 4.0f),
+                         v3(vx + frands() * 30.0f, vy + frands() * 30.0f, vz * (0.4f + frand())),
+                         0.9f + frand() * 1.5f, 1.0f);
+    pcol(q, cols[(int)(frand() * 5.0f) % 5]);
+  }
+}
+static void fx_water_spray(float x, float y, float z, float vx, float vy, int n, float speed) {
+  for (int i = 0; i < n; i++) {
+    float a = frand() * TAU, s = speed * (0.3f + frand() * 0.8f);
+    Part *q = spawn_part(P_WATER_SPRAY, v3(x + frands() * 4, y + frands() * 4, z + 1.0f),
+                         v3(vx + cosf(a) * s, vy + sinf(a) * s, 45.0f + frand() * 90.0f),
+                         0.35f + frand() * 0.45f, 1.2f + frand() * 1.2f);
+    pcol(q, frand() < 0.5f ? 0xdaf4ff : 0x7fd4ee);
+  }
+}
+static void fx_dust(float x, float y, float z, float vx, float vy, int n, float size) {
+  for (int i = 0; i < n; i++) {
+    Part *q = spawn_part(P_DUST, v3(x + frands() * size, y + frands() * size, z + frand() * 3.0f),
+                         v3(vx + frands() * 14.0f, vy + frands() * 14.0f, 8.0f + frand() * 16.0f),
+                         0.7f + frand() * 0.9f, size * (0.6f + frand() * 0.7f));
+    pcol(q, frand() < 0.5f ? 0xd8c08a : 0xbfa46c);
+  }
+}
+static void fx_sparks(V3 p, V3 dir, int n, float speed) {
+  for (int i = 0; i < n; i++) {
+    V3 v = vadd(vmul(dir, speed * (0.4f + frand())),
+                v3(frands() * speed * 0.6f, frands() * speed * 0.6f, frands() * speed * 0.6f + speed * 0.3f));
+    Part *q = spawn_part(P_SPARK, p, v, 0.15f + frand() * 0.32f, 1.0f);
+    pcol(q, frand() < 0.5f ? 0xfff2b0 : 0xffb347);
+  }
+}
+static void fx_blood(V3 p, V3 dir, int n, float speed) {
+  for (int i = 0; i < n; i++) {
+    V3 v = vadd(vmul(dir, speed * (0.25f + frand() * 0.9f)),
+                v3(frands() * speed * 0.45f, frands() * speed * 0.45f, speed * (0.15f + frand() * 0.75f)));
+    Part *q = spawn_part(P_BLOOD, vadd(p, v3(frands() * 1.5f, frands() * 1.5f, frands() * 2.0f)),
+                         v, 2.5f, 1.0f + (frand() < 0.3f));
+    pcol(q, frand() < 0.5f ? 0xb80c12 : 0x8e080e);
+  }
+  for (int i = 0; i < 2 + n / 10; i++) {
+    Part *q = spawn_part(P_MIST, vadd(p, v3(frands() * 2.0f, frands() * 2.0f, frands() * 2.0f)),
+                         vadd(vmul(dir, speed * 0.25f * frand()), v3(frands() * 10, frands() * 10, 6 + frand() * 10)),
+                         0.28f + frand() * 0.30f, 2.5f + frand() * 2.5f);
+    pcol(q, 0xa50d14);
+  }
+}
+static void fx_debris(float x, float y, float z, int n, float speed, uint32_t hex) {
+  for (int i = 0; i < n; i++) {
+    float a = frand() * TAU, s = speed * (0.3f + frand());
+    Part *q = spawn_part(P_DEBRIS, v3(x + frands() * 4.0f, y + frands() * 4.0f, z + frand() * 4.0f),
+                         v3(cosf(a) * s, sinf(a) * s, speed * (0.6f + frand() * 1.2f)),
+                         2.0f, 1.0f + (frand() < 0.40f));
+    pcol(q, hex);
+  }
+}
+static void fx_smoke(V3 p, V3 v, float life, float size, uint32_t hex) {
+  Part *q = spawn_part(P_SMOKE, p, v, life, size); pcol(q, hex);
+}
+static void fx_fire(V3 p, V3 v, float life, float size) { spawn_part(P_FIRE, p, v, life, size); }
+
+static void fx_rail_beam(V3 a, V3 b, uint32_t hex) {
+  Part *q = spawn_part(P_RAIL_BEAM, a, v3(0, 0, 0), 0.34f, 3.0f);
+  q->p2 = b; pcol(q, hex);
+  // Smoke rings along the beam
+  V3 d = vsub(b, a); float L = vlen(d);
+  int steps = (int)(L / 26.0f); if (steps > 14) steps = 14;
+  for (int i = 1; i < steps; i++) {
+    V3 pt = vlerp(a, b, i / (float)steps);
+    fx_smoke(pt, v3(frands() * 12, frands() * 12, 10 + frand() * 14), 0.55f + frand() * 0.4f, 2.5f + frand() * 1.8f, 0xc8d8e8);
+  }
+}
+
+static void fx_impact_ground(float x, float y, float power) {
+  int ty = world_gtype(x, y);
+  if (ty == T_WATER) {
+    stamp_ripple(x, y, 16.0f * power, 1.6f * power);
+    fx_water_spray(x, y, 1.0f, 0, 0, (int)(12 * power), 55.0f * power);
+    return;
+  }
+  stamp(cutg, x, y, 3.2f * power, 0.95f, 0);
+  stamp(burn, x, y, 2.4f * power, 0.55f, 0);
+  uint32_t debCol = (ty == T_ASPHALT || ty == T_SIDEWALK || ty == T_PLAZA || ty == T_BRIDGE) ? 0x6b6e74 : 0x2a1d17;
+  fx_debris(x, y, 1.0f, (int)(8 * power), 58.0f, debCol);
+  if (ty == T_WHEAT || ty == T_VERGE || ty == T_CORN) {
+    fx_chaff(x, y, 3.0f, 0, 0, 90.0f, (int)(8 * power), 3.0f);
+  } else {
+    fx_sparks(v3(x, y, 2.0f), v3(0, 0, 1), (int)(5 * power), 70.0f);
+  }
+  fx_dust(x, y, 2.0f, 0, 0, 2 + (int)power, 3.4f * power);
+}
+
+static void fx_explosion(float x, float y, float z, float size) {
+  shakeAmp = maxf(shakeAmp, 5.2f * size);
+  int ty = world_gtype(x, y);
+  stamp_flat(x, y, 64.0f * size, 1.0f, 0, 0);
+  stamp(burn, x, y, 21.0f * size, 1.0f, 0);
+  stamp(cutg, x, y, 13.0f * size, 1.0f, 0);
+  stamp(heat, x, y, 19.0f * size, 1.0f, 0);
+  add_shock(x, y, 195.0f, 16.0f, 300.0f * size, 0.85f);
+  if (ty == T_WATER) {
+    stamp_ripple(x, y, 42.0f * size, 2.8f * size);
+    fx_water_spray(x, y, 2.0f, 0, 0, (int)(36 * size), 110.0f * size);
+  } else {
+    add_gfire(x, y, 14.0f * size, 10.0f, size);
+  }
+  add_flash(v3(x, y, z + 14.0f), 4.2f, 2.9f, 1.3f, 150.0f * size, 0.35f);
+  for (int i = 0; i < (int)(32 * size); i++) {
+    float a = frand() * TAU, s = 60.0f * size * frand(), up = 30.0f + frand() * 90.0f * size;
+    fx_fire(v3(x + cosf(a) * 4, y + sinf(a) * 4, z + 3 + frand() * 6),
+            v3(cosf(a) * s, sinf(a) * s, up), 0.35f + frand() * 0.50f, (5.0f + frand() * 6.0f) * size);
+  }
+  for (int i = 0; i < (int)(24 * size); i++) {
+    float a = frand() * TAU, s = 34.0f * size * frand();
+    // Bright-base smoke so it reads crisply against golden wheat & dark city streets (SKILL.md rule!)
+    fx_smoke(v3(x + cosf(a) * 6, y + sinf(a) * 6, z + 6 + frand() * 10),
+             v3(cosf(a) * s, sinf(a) * s, 22 + frand() * 40),
+             1.6f + frand() * 2.1f, (5.0f + frand() * 6.0f) * size,
+             frand() < 0.5f ? 0x5c554e : 0x433d38);
+  }
+  uint32_t dcol = (ty == T_ASPHALT || ty == T_PLAZA || ty == T_SIDEWALK) ? 0x7a7e84 : 0x4a3524;
+  fx_debris(x, y, z + 2.0f, (int)(38 * size), 115.0f * size, dcol);
+  fx_debris(x, y, z + 2.0f, (int)(18 * size), 145.0f * size, 0x1c1815);
+  if (ty == T_WHEAT || ty == T_VERGE || ty == T_CORN) {
+    fx_chaff(x, y, 4.0f, 0, 0, 190.0f, (int)(90 * size), 14.0f * size);
+  }
+  for (int i = 0; i < (int)(36 * size); i++) {
+    float a = frand() * TAU, s = 150.0f * size * (0.3f + frand());
+    Part *q = spawn_part(P_SPARK, v3(x, y, z + 4),
+                         v3(cosf(a) * s, sinf(a) * s, 60.0f + frand() * 155.0f), 0.30f + frand() * 0.45f, 1.0f);
+    pcol(q, 0xffd27a);
+  }
+  for (int i = 0; i < 10; i++) {
+    fx_dust(x + frands() * 20 * size, y + frands() * 20 * size, 2.0f, frands() * 60, frands() * 60, 1, 7.0f * size);
+  }
+}
+
+static void fx_building_collapse_burst(float x, float y, float hx, float hy, float h) {
+  shakeAmp = maxf(shakeAmp, 7.5f);
+  stamp_flat(x, y, maxf(hx, hy) + 55.0f, 1.0f, 0, 0);
+  stamp(burn, x, y, maxf(hx, hy) + 12.0f, 0.85f, 0);
+  add_shock(x, y, 165.0f, 22.0f, 280.0f, 1.05f);
+  for (int i = 0; i < 32; i++) {
+    float ox = frands() * hx * 1.1f, oy = frands() * hy * 1.1f, oz = frand() * h * 0.6f;
+    fx_smoke(v3(x + ox, y + oy, oz + 4.0f),
+             v3(ox * 1.8f + frands() * 25, oy * 1.8f + frands() * 25, 16.0f + frand() * 34.0f),
+             2.2f + frand() * 2.2f, 7.0f + frand() * 7.0f,
+             frand() < 0.6f ? 0x9c9890 : 0x73706a);
+  }
+  fx_debris(x, y, h * 0.4f, 54, 105.0f, 0x8a8e94);
+  fx_debris(x, y, h * 0.2f, 24, 90.0f, 0x4c7896); // glass shards!
+}
+
+// ---------------------------------------------------------------- thruster plume with Mach shock diamonds
+static void draw_plume(V3 noz, V3 dir, float k, float scale, float t, int idx, int isEnemy) {
+  if (k <= 0.02f) return;
+  float L = (10.0f + 28.0f * k) * scale * (0.9f + 0.1f * sinf(t * 61.0f + idx * 2.1f));
+  static float cw[3], cc[3], cb[3], eo[3], er[3]; static int init = 0;
+  if (!init) {
+    hexlin(0xffffff, cw); hexlin(0x7fe8ff, cc); hexlin(0x2f7bff, cb);
+    hexlin(0xffb44c, eo); hexlin(0xe83818, er);
+    init = 1;
+  }
+  int n = (int)L + 1;
+  for (int s = 0; s <= n; s++) {
+    float q = s / (float)n;
+    V3 p = vadd(noz, vmul(dir, (float)s));
+    if (p.z < 0.5f) break;
+    float r = (3.4f * (1.0f - q * 0.75f) + 0.45f * sinf(q * 16.0f - t * 70.0f + idx)) * scale * (0.6f + 0.5f * k);
+    float s1 = maxf(0.0f, sinf(q * 18.0f - 0.6f));
+    float dia = 0.75f + 0.45f * (s1 * s1 * s1);
+    const float *c = q < 0.22f ? cw : (q < 0.6f ? (isEnemy ? eo : cc) : (isEnemy ? er : cb));
+    float al = q < 0.55f ? 1.0f : 1.0f - (q - 0.55f) * 1.7f;
+    draw_puff(p, maxf(0.8f, r), c, al, (2.6f - 1.4f * q) * dia * (0.6f + 0.4f * k), 0.0f);
+  }
+}
+
+// ---------------------------------------------------------------- particle & ground-fire update
+static int fx_active_fire_count(float cx, float cy) {
+  int cnt = 0;
+  for (int i = 0; i < MAXGF; i++) {
+    if (gfires[i].life > 0.0f && hypotf(gfires[i].x - cx, gfires[i].y - cy) < 380.0f) cnt++;
+  }
+  return cnt;
+}
+
+static void fx_update_particles(float t) {
+  for (int i = 0; i < MAXRING; i++) if (rings[i].life > 0.0f) {
+    ShockRing *r = &rings[i]; r->age += DT;
+    if (r->age > r->life) { r->life = 0.0f; continue; }
+    float k = 1.0f - r->age / r->life;
+    add_ring(r->x, r->y, r->speed * r->age, r->w, r->v * k);
+  }
+  for (int i = 0; i < MAXFL; i++) if (flashes[i].life > 0.0f) {
+    FlashL *f = &flashes[i]; f->age += DT;
+    if (f->age >= f->life) { f->life = 0.0f; continue; }
+    float k = 1.0f - f->age / f->life; k *= k;
+    add_light(f->p, f->r * k, f->g * k, f->b * k, f->rad);
+  }
+  for (int i = 0; i < MAXGF; i++) if (gfires[i].life > 0.0f) {
+    GFire *f = &gfires[i]; f->age += DT;
+    if (f->age > f->life) { f->life = 0.0f; continue; }
+    float k = minf(1.0f, (f->life - f->age) / 2.5f) * minf(1.0f, f->age * 4.0f);
+    int n = (int)(f->power * k * 2.0f + frand());
+    for (int j = 0; j < n; j++) {
+      float a = frand() * TAU, rr = sqrtf(frand()) * f->rad;
+      fx_fire(v3(f->x + cosf(a) * rr, f->y + sinf(a) * rr, 1.0f + frand() * 3.0f),
+              v3(WDX * 9 + frands() * 5, WDY * 9 + frands() * 5, 20 + frand() * 22),
+              0.35f + frand() * 0.4f, (2.6f + frand() * 2.6f) * (0.6f + 0.4f * f->power));
+    }
+    if (f->power >= 0.9f) {
+      for (int rep = 0; rep < 2; rep++) if (frand() < 0.45f * k * f->power) {
+        float a = frand() * TAU, rr = sqrtf(frand()) * f->rad * 0.6f;
+        fx_smoke(v3(f->x + cosf(a) * rr, f->y + sinf(a) * rr, 9.0f + frand() * 8.0f),
+                 v3(WDX * 8 + frands() * 5, WDY * 8 + frands() * 5, 32.0f + frand() * 16.0f),
+                 2.2f + frand() * 2.0f, (2.4f + frand() * 3.2f) * (0.7f + 0.3f * f->power),
+                 frand() < 0.5f ? 0x5c534b : 0x453e38);
+      }
+    }
+    if (frand() < 0.45f * k) {
+      Part *q = spawn_part(P_EMBER, v3(f->x + frands() * f->rad, f->y + frands() * f->rad, 3.0f),
+                           v3(WDX * 20 + frands() * 12, WDY * 20 + frands() * 12, 30 + frand() * 40),
+                           0.8f + frand() * 1.2f, 1.0f);
+      pcol(q, 0xffa040);
+    }
+    stamp(heat, f->x, f->y, f->rad, 0.9f * k, 0);
+    float li = k * f->power * (0.85f + 0.15f * sinf(t * 23.0f + i));
+    add_light(v3(f->x, f->y, 9.0f), 1.05f * li, 0.66f * li, 0.24f * li, f->rad * 3.0f + 24.0f);
+  }
+
+  for (int i = 0; i < MAXPART; i++) {
+    Part *q = &parts[i]; if (!q->alive) continue;
+    q->age += DT;
+    if (q->age >= q->life) { q->alive = 0; continue; }
+    float ax, ay;
+    switch (q->type) {
+      case P_CHAFF: case P_STRAW: case P_HAT: {
+        field_vel(q->p.x, q->p.y, &ax, &ay);
+        float g = wind_gust(q->p.x, q->p.y, t), hk = clampf(1.2f - q->p.z / 70.0f, 0.1f, 1.0f);
+        float wx = ax * hk * 0.8f + WDX * 26.0f * g, wy = ay * hk * 0.8f + WDY * 26.0f * g;
+        float dr = q->type == P_HAT ? 1.6f : 3.2f;
+        q->v.x += (wx - q->v.x) * dr * DT; q->v.y += (wy - q->v.y) * dr * DT;
+        float lift = sqrtf(ax * ax + ay * ay) * hk * 0.7f * (q->p.z < 16.0f);
+        q->v.z += (-70.0f + lift * 4.0f - q->v.z * 2.2f) * DT;
+        q->v.x += sinf(q->age * 9.0f + q->seed * 40.0f) * 40.0f * DT;
+        q->v.y += cosf(q->age * 7.0f + q->seed * 31.0f) * 40.0f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        if (q->p.z < 0.6f) { q->p.z = 0.6f; q->v = vmul(q->v, 0.3f); if (q->flag++ > 30) q->alive = 0; }
+      } break;
+      case P_DUST: case P_STEAM:
+        field_vel(q->p.x, q->p.y, &ax, &ay);
+        q->v.x += (ax * 0.5f + WDX * 14.0f - q->v.x) * 2.5f * DT;
+        q->v.y += (ay * 0.5f + WDY * 14.0f - q->v.y) * 2.5f * DT;
+        q->v.z += (10.0f - q->v.z) * 1.5f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        break;
+      case P_SMOKE:
+        field_vel(q->p.x, q->p.y, &ax, &ay);
+        q->v.x += (ax * 0.3f + WDX * 18.0f - q->v.x) * 0.9f * DT;
+        q->v.y += (ay * 0.3f + WDY * 18.0f - q->v.y) * 0.9f * DT;
+        q->v.z += (24.0f - q->v.z) * 0.9f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        break;
+      case P_FLASH: case P_RAIL_BEAM: break;
+      case P_FIRE: case P_MIST:
+        q->v = vmul(q->v, 1.0f - 2.6f * DT);
+        q->v.z += (q->type == P_FIRE ? 34.0f : -6.0f) * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        break;
+      case P_EMBER:
+        q->v.x += sinf(q->age * 11.0f + q->seed * 50.0f) * 60.0f * DT;
+        q->v.z += -8.0f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        break;
+      case P_WATER_SPRAY:
+        q->v.z -= 220.0f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        if (q->p.z <= 0.5f) q->alive = 0;
+        break;
+      case P_SPARK: case P_DEBRIS: case P_SHELL: case P_BLOOD:
+        q->v.z -= (q->type == P_SPARK ? 240.0f : 300.0f) * DT;
+        if (q->type == P_BLOOD) q->v = vmul(q->v, 1.0f - 0.9f * DT);
+        q->p = vadd(q->p, vmul(q->v, DT));
+        if (q->p.z <= 0.5f) {
+          if (q->type == P_BLOOD) stamp(blood, q->p.x, q->p.y, 1.4f + q->size * 1.3f, 0.5f + 0.4f * frand(), 1);
+          if (q->type == P_SPARK && frand() < 0.3f) { q->p.z = 0.6f; q->v.z = -q->v.z * 0.3f; }
+          else q->alive = 0;
+        }
+        break;
+    }
+  }
+  shakeAmp = maxf(0.0f, shakeAmp - shakeAmp * 5.5f * DT - 1.2f * DT);
+}
+
+// ---------------------------------------------------------------- draw all FX & projectiles
+static void fx_draw_all(void) {
+  static float fw[3], fy[3], fo[3], fr[3]; static int init = 0;
+  if (!init) {
+    hexlin(0xfff6c8, fw); hexlin(0xffd64a, fy); hexlin(0xff8a1e, fo); hexlin(0xd0341a, fr);
+    init = 1;
+  }
+  for (int i = 0; i < MAXPART; i++) {
+    Part *q = &parts[i]; if (!q->alive) continue;
+    float a = q->age / q->life;
+    switch (q->type) {
+      case P_CHAFF: {
+        float sh = sm_get(q->p.x, q->p.y, q->p.z) > 0.5f ? 1.0f : 0.45f;
+        float k = sh * (0.85f + 0.3f * sinf(q->age * 30.0f + q->seed * 9.0f));
+        fx_px(q->p, q->c[0] * k * 1.15f, q->c[1] * k * 1.1f, q->c[2] * k, 0.0f);
+      } break;
+      case P_STRAW: {
+        float ang = q->age * (6.0f + q->seed * 8.0f) + q->seed * 6.0f;
+        float sh = sm_get(q->p.x, q->p.y, q->p.z) > 0.5f ? 1.0f : 0.45f;
+        V3 d = v3(cosf(ang) * 1.5f, sinf(ang) * 1.5f, sinf(ang * 1.7f) * 1.2f);
+        fx_line(vsub(q->p, d), vadd(q->p, d), q->c[0] * sh * 1.1f, q->c[1] * sh * 1.1f, q->c[2] * sh, 0.0f, 0);
+      } break;
+      case P_WATER_SPRAY: {
+        float k = 1.0f - a * 0.4f;
+        fx_px(q->p, q->c[0] * k * 1.2f, q->c[1] * k * 1.2f, q->c[2] * k * 1.2f, 0.15f);
+      } break;
+      case P_HAT: {
+        float c2[3]; hexlin(0xd9b45a, c2);
+        draw_puff(q->p, 2.6f, c2, 1.0f, 0.0f, 0.0f);
+      } break;
+      case P_FLASH: {
+        V3 d = vnorm(q->v), s = vnorm(vcross(d, v3(0, 0, 1)));
+        float L = q->size * (1.2f - a);
+        fx_line(q->p, vadd(q->p, vmul(d, L * 2.4f)), 3.4f, 2.6f, 1.0f, 1.5f, 1);
+        fx_line(vsub(q->p, vmul(s, L)), vadd(q->p, vmul(s, L)), 3.4f, 2.2f, 0.7f, 1.3f, 0);
+        fx_line(vsub(q->p, v3(0, 0, L)), vadd(q->p, v3(0, 0, L)), 3.4f, 2.2f, 0.7f, 1.3f, 0);
+        draw_puff(vadd(q->p, vmul(d, L * 0.5f)), q->size * 0.55f, fw, 1.0f, 3.0f, 0.0f);
+      } break;
+      case P_RAIL_BEAM: {
+        float k = (1.0f - a) * (1.0f - a);
+        int ax, ay, bx, by; float ad, bd;
+        proj(q->p.x, q->p.y, q->p.z, &ax, &ay, &ad);
+        proj(q->p2.x, q->p2.y, q->p2.z, &bx, &by, &bd);
+        int n = abs(bx - ax) > abs(by - ay) ? abs(bx - ax) : abs(by - ay);
+        if (n < 1) n = 1; if (n > 500) n = 500;
+        for (int s = 0; s <= n; s++) {
+          float u = s / (float)n;
+          int x = (int)lroundf(ax + (bx - ax) * u), y = (int)lroundf(ay + (by - ay) * u);
+          float d = ad + (bd - ad) * u;
+          if (k > 0.35f) {
+            put(x, y - 1, d - 0.02f, q->c[0] * 2.6f * k, q->c[1] * 2.6f * k, q->c[2] * 2.6f * k, 1.2f * k, O_FX);
+            put(x, y + 1, d - 0.02f, q->c[0] * 2.6f * k, q->c[1] * 2.6f * k, q->c[2] * 2.6f * k, 1.2f * k, O_FX);
+          }
+          put(x, y, d, (1.5f + q->c[0] * 2.5f) * k, (1.5f + q->c[1] * 2.5f) * k, (1.5f + q->c[2] * 2.5f) * k, 1.6f * k, O_FX);
+        }
+      } break;
+      case P_DUST:  draw_puff(q->p, q->size * (0.7f + 1.3f * a), q->c, 0.5f * (1.0f - a), 0.0f, 0.0f); break;
+      case P_STEAM: { float c2[3] = {0.8f, 0.82f, 0.85f}; draw_puff(q->p, q->size * (0.7f + 1.5f * a), c2, 0.5f * (1.0f - a), 0.0f, 0.0f); } break;
+      case P_MIST:  draw_puff(q->p, q->size * (0.6f + 0.9f * a), q->c, 0.8f * (1.0f - a), 0.0f, 0.0f); break;
+      case P_SMOKE: {
+        float al = a < 0.40f ? 1.0f : 1.0f - (a - 0.40f) / 0.60f, lt = 1.45f + 1.15f * a;
+        float c2[3] = {q->c[0] * lt, q->c[1] * lt, q->c[2] * lt};
+        draw_puff(q->p, q->size * (0.55f + 1.75f * a), c2, al, 0.0f, maxf(0.0f, 0.6f - a * 2.4f));
+      } break;
+      case P_FIRE: {
+        const float *c = a < 0.18f ? fw : a < 0.45f ? fy : a < 0.72f ? fo : fr;
+        draw_puff(q->p, maxf(0.8f, q->size * (1.05f - 0.75f * a)), c, 1.0f, 1.9f - 1.0f * a, 0.0f);
+      } break;
+      case P_SPARK: {
+        V3 b = vsub(q->p, vmul(q->v, 0.022f));
+        fx_line(b, q->p, q->c[0] * 2.4f, q->c[1] * 2.4f, q->c[2] * 2.4f, 1.0f, 0);
+      } break;
+      case P_EMBER: {
+        float k = 1.6f * (1.0f - a) * (0.6f + 0.4f * sinf(q->age * 40.0f + q->seed * 20.0f));
+        fx_px(q->p, q->c[0] * k * 2.0f, q->c[1] * k * 2.0f, q->c[2] * k * 2.0f, 0.9f);
+      } break;
+      case P_BLOOD: {
+        V3 b = vsub(q->p, vmul(q->v, 0.022f));
+        fx_line(b, q->p, q->c[0] * 1.25f, q->c[1] * 1.25f, q->c[2] * 1.25f, 0.0f, q->size > 1.5f);
+      } break;
+      case P_DEBRIS: case P_SHELL: {
+        fx_px(q->p, q->c[0] * 0.9f, q->c[1] * 0.9f, q->c[2] * 0.9f, 0.0f);
+        if (q->size > 1.5f) fx_px(vadd(q->p, v3(1, 0, 0)), q->c[0] * 0.7f, q->c[1] * 0.7f, q->c[2] * 0.7f, 0.0f);
+      } break;
+    }
+  }
+
+  // ---- Tracers (3px white-hot core + colored rim for heavy cannons!)
+  for (int i = 0; i < MAXTR; i++) if (tracers[i].alive) {
+    Tracer *tr = &tracers[i];
+    float len = (tr->kind == TR_AUTOCANNON) ? 54.0f : (tr->kind == TR_TANK_SHELL ? 44.0f : (tr->kind == TR_PULSE ? 36.0f : (tr->kind == TR_ENEMY_CANNON ? 42.0f : 13.0f)));
+    V3 tail = vsub(tr->p, vmul(tr->dir, len));
+    if (tr->kind == TR_AUTOCANNON || tr->kind == TR_PULSE || tr->kind == TR_TANK_SHELL || tr->kind == TR_ENEMY_CANNON) {
+      int ax, ay, bx, by; float ad, bd;
+      proj(tail.x, tail.y, tail.z, &ax, &ay, &ad);
+      proj(tr->p.x, tr->p.y, tr->p.z, &bx, &by, &bd);
+      int n = abs(bx - ax) > abs(by - ay) ? abs(bx - ax) : abs(by - ay);
+      if (n < 1) n = 1; if (n > 200) n = 200;
+      float rr = 2.8f, rg = 0.45f, rb = 0.10f; // classic hot red rim
+      if (tr->kind == TR_PULSE)        { rr = 0.30f; rg = 2.10f; rb = 3.00f; }
+      else if (tr->kind == TR_TANK_SHELL) { rr = 3.00f; rg = 1.50f; rb = 0.25f; }
+      else if (tr->kind == TR_ENEMY_CANNON) { rr = 3.00f; rg = 0.25f; rb = 0.45f; }
+      for (int pass = 0; pass < 2; pass++) for (int k = 0; k <= n; k++) {
+        float u = k / (float)n;
+        int x = (int)lroundf(ax + (bx - ax) * u), y = (int)lroundf(ay + (by - ay) * u);
+        float d = ad + (bd - ad) * u, w = 0.35f + 0.65f * u;
+        if (pass == 0) {
+          put(x, y - 1, d - 0.02f, rr * w, rg * w, rb * w, 0.9f, O_FX);
+          put(x, y + 1, d - 0.02f, rr * w, rg * w, rb * w, 0.9f, O_FX);
+          put(x - 1, y, d - 0.02f, rr * w, rg * w, rb * w, 0.9f, O_FX);
+          put(x + 1, y, d - 0.02f, rr * w, rg * w, rb * w, 0.9f, O_FX);
+        } else {
+          put(x, y, d, 3.6f, 3.4f * w + 0.4f, 2.6f * w, 1.4f, O_FX);
+        }
+      }
+    } else {
+      fx_line(tail, tr->p, 0.9f, 3.0f, 1.0f, 1.0f, 0);
+    }
+  }
+
+  // ---- Rockets & Missiles
+  for (int i = 0; i < MAXRK; i++) if (rockets[i].alive) {
+    Rocket *r = &rockets[i]; V3 d = vnorm(r->v);
+    float c[3]; hexlin(r->fromPlayer ? 0xe8ecef : (r->kind == RK_RPG ? 0x59603f : 0xd04028), c);
+    for (int s = 0; s < 6; s++) {
+      V3 p = vsub(r->p, vmul(d, (float)s));
+      int sx, sy; float dd; proj(p.x, p.y, p.z, &sx, &sy, &dd);
+      put(sx, sy, dd, c[0], c[1], c[2], 0, O_PROP);
+      put(sx, sy + 1, dd, c[0] * 0.6f, c[1] * 0.6f, c[2] * 0.6f, 0, O_PROP);
+    }
+    draw_puff(vsub(r->p, vmul(d, 7.0f)), 2.2f, fw, 1.0f, 2.6f, 0.0f);
+  }
+}
+
+#endif // FX_FX_H
