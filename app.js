@@ -1,6 +1,7 @@
-// GRAIN & STEEL v3 — Epoch 2089
-// 4096x3072 Mega-Worlds, School/City/Village, Living Humans & Traffic, Rain/Snow/Storm Lightning,
-// 18-Part Jet/Tank Transformation, Red Alert Right Sidebar UI, 6-Nation BGM, Bilingual ZH-TW / EN!
+// GRAIN & STEEL v4 — Epoch 2089
+// 8192x6144 Continental Mega-Worlds, 512x288 Panoramic Viewport, 10x10 Refined CJK Font,
+// School/City/Village/Oasis, Living Humans & Traffic, Rain/Snow/Storm Lightning,
+// 18-Part Jet/Tank Transformation, Red Alert Right Sidebar w/ Click-on-Radar Quick-Jump, 6-Nation BGM!
 (() => {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
@@ -30,14 +31,14 @@
       touch: '觸控',
       shot: '截圖',
       fs: '全螢幕',
-      hint: 'WASD 移動 · 滑鼠瞄準 · 左鍵開火 · 右鍵副武 · F 變形(戰機/坦克) · V 雨雪雷暴 · T 晝夜 · 1-6 機甲 · L 繁/英 · 點擊右側紅警欄亦可操控',
+      hint: 'WASD 移動 · 左鍵開火 · 右鍵副武 · F 變形(戰機/坦克) · V 雨雪雷暴 · T 晝夜 · 1-6 機甲 · L 繁/英 · 點擊右側紅警雷達可瞬間空降各區',
       audioBanner: '🔊 點擊螢幕任意位置開啟即時合成雨雪雷鳴、變形音效與六國配樂',
       move: '移動', fire: '主炮', msl: '副武', fly: '懸停', xformLbl: '變形', pd: '近防',
       maps: ['1 星野城鄉學園', '2 東境麥海農村', '3 北歐斷橋學鎮', '4 新太霓虹雷暴', '5 沙海烈日綠洲', '6 赤紅暴雪鋼城'],
       mapsShort: ['星野學園', '東境農村', '北歐雨橋', '新太雷暴', '沙海綠洲', '赤紅暴雪'],
-      deckMapHdr: '六大全景戰區（4096×3072）',
+      deckMapHdr: '六大大陸級戰區（8192×6144）',
       deckMechHdr: '六國可變形機甲（戰機 / 坦克）',
-      deckTip: '點擊右側紅警欄圖示可一鍵變形/切天氣 · 滑動戰場瞄準開火',
+      deckTip: '點擊右側雷達瞬間空降各區 · 點擊圖示一鍵變形/切天氣',
       mechs: [
         '1 東境·蒼穹07[戰機]',
         '2 北歐·鐵砧IV[坦克]',
@@ -61,14 +62,14 @@
       touch: 'TOUCH',
       shot: 'SHOT',
       fs: 'FULL',
-      hint: 'WASD Move · Mouse Aim · LMB Fire · RMB Alt · F Transform (Jet/Tank) · V Weather · T Day/Night · 1-6 Mechs · L ZH/EN · Click Right Sidebar!',
+      hint: 'WASD Move · LMB Fire · RMB Alt · F Transform (Jet/Tank) · V Weather · T Day/Night · 1-6 Mechs · L ZH/EN · Click Radar to Quick-Jump!',
       audioBanner: '🔊 Tap anywhere to enable Real-Time Rain/Thunder/Transform SFX & 6-Nation BGM',
       move: 'MOVE', fire: 'FIRE', msl: 'ALT', fly: 'FLY', xformLbl: 'XFORM', pd: 'PD',
       maps: ['1 Grand City/School', '2 Eastern Village', '3 Nordic Rain Town', '4 Pacific Storm', '5 Sunsea Oasis', '6 Foundry Blizzard'],
       mapsShort: ['Grand', 'Eastern', 'Nordic', 'Pacific', 'Sunsea', 'Foundry'],
-      deckMapHdr: '6 MEGA THEATERS (4096x3072)',
+      deckMapHdr: '6 CONTINENTAL THEATERS (8192x6144)',
       deckMechHdr: '6 TRANSFORMING MECHS (JET / TANK)',
-      deckTip: 'Tap Red Alert sidebar icons for Transform/Weather · Drag battlefield to aim',
+      deckTip: 'Tap Radar to jump anywhere on 8192x6144 map · Tap icons to Transform',
       mechs: [
         '1 VANGUARD [JET]',
         '2 ANVIL-IV [TANK]',
@@ -83,7 +84,7 @@
 
   let mod = null;
   let fbImgData = null;
-  let W = 384, H = 216;
+  let W = 512, H = 288;
   let audioCtx = null;
   let audioStarted = false;
   let hudHidden = false;
@@ -452,7 +453,7 @@
     try {
       loadStatus.textContent = '正在載入純 C11 編譯的 WebAssembly 體素核心...';
       mod = await createGrainAndSteel();
-      loadStatus.textContent = '正在建構 4096×3072 全景世界、變形機甲、校園交通與天氣系統...';
+      loadStatus.textContent = '正在建構 8192×6144 大陸級全景世界、變形機甲、校園交通與天氣系統...';
       mod._web_init(isTouchDevice ? 1 : 0, 48000);
       W = mod._web_get_width();
       H = mod._web_get_height();
@@ -505,6 +506,8 @@
             state: mod._web_get_state(), lang: mod._web_get_lang(),
             map: mod._web_get_map(), chassis: mod._web_get_chassis(),
             weather: mod._web_get_weather(), altmode: mod._web_get_altmode(),
+            px: mod._web_get_px ? mod._web_get_px() : 0,
+            py: mod._web_get_py ? mod._web_get_py() : 0,
             frames: frameCount
           };
         }
