@@ -14,11 +14,11 @@
 #include <stdbool.h>
 
 #ifdef __EMSCRIPTEN__
-#define W 384
-#define H 216
+#define W 512
+#define H 288
 #else
-#define W 480
-#define H 270
+#define W 640
+#define H 360
 #endif
 #define FPS 60
 #define DT (1.0f / FPS)
@@ -219,11 +219,11 @@ static inline void screen_to_world(float sx, float sy, float z, float *wx, float
 
 // ---------------------------------------------------------------- shadow map (ground-plane parameterised)
 #ifdef __EMSCRIPTEN__
-#define SMW 560
-#define SMH 500
+#define SMW 680
+#define SMH 560
 #else
-#define SMW 720
-#define SMH 640
+#define SMW 880
+#define SMH 740
 #endif
 static float sm[SMH][SMW];
 static float smX0, smY0;
@@ -245,6 +245,7 @@ static inline float sm_get(float x, float y, float z) {
   if (ix < 2 || iy < 2 || ix >= SMW - 3 || iy >= SMH - 3) return 1.0f;
   float zz = z + 1.8f;
 #ifdef __EMSCRIPTEN__
+  if (g_quality == 0) return (sm[iy][ix] > zz) ? 0.0f : 1.0f;
   int s = (sm[iy][ix] > zz)
         + (sm[iy - 2][ix] > zz) + (sm[iy + 2][ix] > zz)
         + (sm[iy][ix - 2] > zz) + (sm[iy][ix + 2] > zz);

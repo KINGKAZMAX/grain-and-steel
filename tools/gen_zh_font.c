@@ -50,12 +50,12 @@ int main(int argc, char **argv) {
   qsort(cps, (size_t)ncp, sizeof(uint32_t), cmp_u32);
   fprintf(stderr, "Found %d unique Traditional Chinese / CJK glyphs in %s\n", ncp, inPath);
 
-  // Pick crisp macOS Traditional Chinese gothic/sans font (PingFang TC Medium / Heiti TC)
-  CTFontRef font = CTFontCreateWithName(CFSTR("PingFangTC-Medium"), 11.2, NULL);
-  if (!font) font = CTFontCreateWithName(CFSTR("STHeitiTC-Medium"), 11.2, NULL);
+  // Pick crisp macOS Traditional Chinese font: 11.4pt PingFangTC-Regular inside 12x12 cell (10px ink height, 100% intact razor-thin strokes!)
+  CTFontRef font = CTFontCreateWithName(CFSTR("PingFangTC-Regular"), 11.4, NULL);
+  if (!font) font = CTFontCreateWithName(CFSTR("STHeitiTC-Light"), 11.4, NULL);
   if (!font) { fprintf(stderr, "Failed to load macOS TC font!\n"); return 1; }
 
-  const int GW = 12, GH = 12;
+  enum { GW = 12, GH = 12 };
   uint8_t pix[GH][GW];
   CGColorSpaceRef cs = CGColorSpaceCreateDeviceGray();
   CGContextRef ctx = CGBitmapContextCreate(pix, GW, GH, 8, GW, cs, kCGImageAlphaNone);
@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
   CGContextSetShouldSmoothFonts(ctx, false);
 
   FILE *fo = fopen(outPath, "wb");
-  fprintf(fo, "// Auto-generated 100%% pure-code 12x12 Traditional Chinese pixel bitmap font (%d glyphs).\n", ncp);
+  fprintf(fo, "// Auto-generated 100%% pure-code 12x12 crisp compact Traditional Chinese pixel bitmap font (%d glyphs).\n", ncp);
   fprintf(fo, "// Zero runtime external font files required!\n");
   fprintf(fo, "#ifndef ENGINE_FONT_ZH_H\n#define ENGINE_FONT_ZH_H\n#include <stdint.h>\n\n");
   fprintf(fo, "#define ZH_GLYPH_W 12\n#define ZH_GLYPH_H 12\n#define ZH_GLYPH_COUNT %d\n\n", ncp);
@@ -79,21 +79,20 @@ int main(int argc, char **argv) {
 
     memset(pix, 0, sizeof pix);
     CGContextSetGrayFillColor(ctx, 1.0, 1.0);
-    // Center glyph inside 12x12 cell with crisp baseline
+    // Center glyph inside 12x12 cell with slight 0.5px crisp alignment so thin strokes never split & vanish
     CGRect bbox;
     CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationDefault, &gl, &bbox, 1);
     CGPoint pos;
-    pos.x = (GW - bbox.size.width) * 0.5 - bbox.origin.x;
-    pos.y = (GH - bbox.size.height) * 0.5 - bbox.origin.y;
-    if (bbox.size.width < 1.0) { pos.x = 0.5; pos.y = 2.0; }
+    pos.x = floor((GW - bbox.size.width) * 0.5 - bbox.origin.x + 0.5);
+    pos.y = floor((GH - bbox.size.height) * 0.5 - bbox.origin.y + 0.5);
+    if (bbox.size.width < 1.0) { pos.x = 1.0; pos.y = 2.0; }
     CTFontDrawGlyphs(font, &gl, &pos, 1, ctx);
 
     fprintf(fo, "  {0x%04X, {", cp);
     for (int r = 0; r < GH; r++) {
       uint16_t bits = 0;
       for (int c = 0; c < GW; c++) {
-        // CoreGraphics origin is bottom-left; pix[r] is top-to-bottom already in CGBitmapContext!
-        if (pix[r][c] >= 92) bits |= (uint16_t)(1u << (11 - c));
+        if (pix[r][c] >= 96) bits |= (uint16_t)(1u << ((GW - 1) - c));
       }
       fprintf(fo, "0x%03X%s", bits, r < GH - 1 ? "," : "");
     }

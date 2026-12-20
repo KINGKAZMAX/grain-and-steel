@@ -43,32 +43,32 @@ typedef struct {
   float scale;
 } ChassisSpec;
 
-// Panoramic Red Alert RTS miniature tactical scale (~0.56x-0.65x hero mechs, ~0.88x-0.92x bosses!)
+// True Red Alert 2 Panoramic Diorama Scale (~0.44x-0.52x hero mechs, ~0.70x-0.76x mega-bosses!)
 static const ChassisSpec CHASSIS_SPECS[CHASSIS_COUNT] = {
   // 0: VANGUARD-07 (Eastern Commonwealth) -> Transforms into JET FIGHTER
-  {M_ARMOR, M_ARMORL, M_WHITE, M_RED, M_GOLD, M_CYAN, M_FRAME, M_GUN, 1.00f, 1.00f, 0, 0, 0, 0, 0, 0.56f},
+  {M_ARMOR, M_ARMORL, M_WHITE, M_RED, M_GOLD, M_CYAN, M_FRAME, M_GUN, 1.00f, 1.00f, 0, 0, 0, 0, 0, 0.44f},
   // 1: ANVIL-IV (Nordic Iron Empire) -> Transforms into SIEGE TANK
-  {M_OLIVE, M_OLIVED, M_STEEL, M_HAZARD, M_GOLD, M_AMBER, M_FRAME, M_GUN, 1.22f, 1.22f, 1, 1, 0, 0, 1, 0.64f},
+  {M_OLIVE, M_OLIVED, M_STEEL, M_HAZARD, M_GOLD, M_AMBER, M_FRAME, M_GUN, 1.22f, 1.22f, 1, 1, 0, 0, 1, 0.50f},
   // 2: KESTREL-IX (Neo-Pacific Metroplex) -> Transforms into SUPERSONIC JET
-  {M_CRIMSON, M_GRAPHITE, M_WHITE, M_STEEL, M_GOLD, M_CYAN, M_FRAME, M_GUN, 0.88f, 0.90f, 0, 0, 1, 0, 0, 0.52f},
+  {M_CRIMSON, M_GRAPHITE, M_WHITE, M_STEEL, M_GOLD, M_CYAN, M_FRAME, M_GUN, 0.88f, 0.90f, 0, 0, 1, 0, 0, 0.42f},
   // 3: SOLARIS-V (Sunsea Coalition Sniper) -> Transforms into SOLAR JET
-  {M_SAND_ARMOR, M_COBALT, M_WHITE, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 0.82f, 0.84f, 2, 0, 1, 0, 0, 0.58f},
+  {M_SAND_ARMOR, M_COBALT, M_WHITE, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 0.82f, 0.84f, 2, 0, 1, 0, 0, 0.46f},
   // 4: PALADIN-XII (Europa Aegis Union Heavy Shield) -> Transforms into FORTRESS TANK
-  {M_ROYAL, M_IVORY, M_WHITE, M_GOLD, M_GOLD, M_EMERALD, M_FRAME, M_GUN, 1.16f, 1.18f, 3, 0, 0, 1, 1, 0.63f},
+  {M_ROYAL, M_IVORY, M_WHITE, M_GOLD, M_GOLD, M_EMERALD, M_FRAME, M_GUN, 1.16f, 1.18f, 3, 0, 0, 1, 1, 0.50f},
   // 5: KILN-VIII (Red Foundry Republic Artillery) -> Transforms into ARTILLERY TANK
-  {M_RUST_RED, M_CHARCOAL, M_STEEL, M_BRASS, M_FURNACE, M_FURNACE, M_DARK, M_GUN, 1.26f, 1.24f, 4, 1, 2, 0, 1, 0.65f},
+  {M_RUST_RED, M_CHARCOAL, M_STEEL, M_BRASS, M_FURNACE, M_FURNACE, M_DARK, M_GUN, 1.26f, 1.24f, 4, 1, 2, 0, 1, 0.52f},
   // 6: Enemy Scout
-  {M_E_ARMOR, M_E_DARK, M_STEEL, M_E_STRIPE, M_E_STRIPE, M_E_VISOR, M_DARK, M_GUN, 0.86f, 0.86f, 0, 0, 0, 0, 0, 0.48f},
+  {M_E_ARMOR, M_E_DARK, M_STEEL, M_E_STRIPE, M_E_STRIPE, M_E_VISOR, M_DARK, M_GUN, 0.86f, 0.86f, 0, 0, 0, 0, 0, 0.38f},
   // 7: Enemy Bruiser
-  {M_E_ARMOR, M_E_DARK, M_E_STRIPE, M_RED, M_GOLD, M_E_VISOR, M_FRAME, M_GUN, 1.15f, 1.15f, 1, 0, 0, 0, 1, 0.58f},
+  {M_E_ARMOR, M_E_DARK, M_E_STRIPE, M_RED, M_GOLD, M_E_VISOR, M_FRAME, M_GUN, 1.15f, 1.15f, 1, 0, 0, 0, 1, 0.46f},
   // 8: Enemy Sniper
-  {M_GRAPHITE, M_E_DARK, M_STEEL, M_E_VISOR, M_COPPER, M_E_VISOR, M_DARK, M_GUN, 0.82f, 0.82f, 2, 0, 0, 0, 0, 0.50f},
+  {M_GRAPHITE, M_E_DARK, M_STEEL, M_E_VISOR, M_COPPER, M_E_VISOR, M_DARK, M_GUN, 0.82f, 0.82f, 2, 0, 0, 0, 0, 0.40f},
   // 9: Boss COLOSSUS-OMEGA
-  {M_BOSS_ARMOR, M_E_ARMOR, M_STEEL, M_RED, M_GOLD, M_BOSS_CORE, M_DARK, M_GUN, 1.28f, 1.26f, 1, 1, 1, 0, 1, 0.88f},
+  {M_BOSS_ARMOR, M_E_ARMOR, M_STEEL, M_RED, M_GOLD, M_BOSS_CORE, M_DARK, M_GUN, 1.28f, 1.26f, 1, 1, 1, 0, 1, 0.72f},
   // 10: Boss PHARAOH-TITAN (Sunsea Desert Boss)
-  {M_COBALT, M_GOLD, M_SAND_ARMOR, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 1.24f, 1.22f, 2, 1, 1, 1, 0, 0.86f},
+  {M_COBALT, M_GOLD, M_SAND_ARMOR, M_COPPER, M_GOLD, M_PLASMA, M_DARK, M_GUN, 1.24f, 1.22f, 2, 1, 1, 1, 0, 0.70f},
   // 11: Boss TSAR-VULCAN (Red Foundry Ultimate Boss)
-  {M_CHARCOAL, M_RUST_RED, M_BRASS, M_FURNACE, M_GOLD, M_FURNACE, M_DARK, M_GUN, 1.34f, 1.32f, 4, 1, 2, 0, 1, 0.92f}
+  {M_CHARCOAL, M_RUST_RED, M_BRASS, M_FURNACE, M_GOLD, M_FURNACE, M_DARK, M_GUN, 1.34f, 1.32f, 4, 1, 2, 0, 1, 0.76f}
 };
 
 typedef struct {

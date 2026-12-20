@@ -1,10 +1,10 @@
-// Comprehensive v3 Verification Suite:
-// 1) Title Screen (Grand Corridor panoramic School + City + Village + Moving Buses + Traditional Chinese)
-// 2) Grand Corridor School Campus + Red Running Track + Soccer Pitch + VANGUARD-07 transformed into JET FIGHTER!
-// 3) Grand Corridor Village Cottages + Moving School Bus/Traffic + Rain w/ Civilian Umbrellas + ANVIL-IV transformed into SIEGE TANK!
+// Comprehensive v4 Verification Suite (8192x6144 Continental Mega-Worlds + 640x360 Native / 512x288 WASM + 10x10 ZH Font):
+// 1) Title Screen (Grand Continent panoramic School + City + Village + Moving Buses + 10x10 Traditional Chinese)
+// 2) Grand University Campus + Olympic Red Running Track + Soccer Pitch + VANGUARD-07 transformed into JET FIGHTER!
+// 3) Grand Crossroads Village + School Bus Traffic + RAIN (Umbrellas + Wet Asphalt!) + ANVIL-IV transformed into SIEGE TANK!
 // 4) Neo-Pacific Night City + THUNDERSTORM FORKED LIGHTNING + Headlights + Red Alert Sidebar (ENGLISH HUD!)
-// 5) Red Foundry Winter SNOW BLIZZARD + TSAR-VULCAN Boss + KILN-VIII Siege Tank
-// 6) Real-time 48kHz stereo DSP verification across Weather Beds (Rain, Blizzard), Thunder, Horn, Transform & All 6 National BGM!
+// 5) Grand Continent SE Frontier Desert Oasis (Radar Quick-Jump test!) + SOLARIS-V Jet Mode
+// 6) Real-time 48kHz stereo DSP verification across Weather Beds, Thunder, Horn, Transform & All 6 National BGM!
 #include "../src/game/hud.h"
 #include <sys/time.h>
 
@@ -24,71 +24,71 @@ int main(void) {
   buildings_models_build();
   synth_init();
 
-  printf("=== EPOCH 2089: GRAIN & STEEL v3 FULL VERIFICATION ===\n");
-  printf("World: %dx%d | Mechs: %d | BldgStyles: %d | ZH Glyphs: %d\n",
-         WX, WYD, CHASSIS_COUNT, BSTYLE_COUNT, ZH_GLYPH_COUNT);
+  printf("=== EPOCH 2089: GRAIN & STEEL v4 FULL VERIFICATION ===\n");
+  printf("Canvas: %dx%d | World: %dx%d | Mechs: %d | BldgStyles: %d | ZH Glyphs: %d (%dx%d)\n",
+         W, H, WX, WYD, CHASSIS_COUNT, BSTYLE_COUNT, ZH_GLYPH_COUNT, ZH_GLYPH_W, ZH_GLYPH_H);
 
-  // 1) Title Screen over Grand Corridor (School + Village + City + Moving Buses)
+  // 1) Title Screen over 8192x6144 Grand Continent Crossroads (Campus + Skyscrapers + Village + Moving Buses)
   g_lang = LANG_ZH;
   game_init_title();
   for (int i = 0; i < 30; i++) { PlayerInput in = {0}; game_step(in); }
   game_render_world();
   hud_draw_all(60.0f, W * 0.4f, H * 0.5f);
-  write_ppm("captures/v3_title_grand.ppm");
+  write_ppm("captures/v4_title_grand.ppm");
 
-  // 2) Grand Corridor School Campus + Red Track + Soccer Field + VANGUARD-07 Transformed into JET FIGHTER!
+  // 2) Grand University Campus + Olympic Red Track + Soccer Field + VANGUARD-07 Transformed into JET FIGHTER!
   g_game.autoPilot = 0;
   game_start_mission(0, CHASSIS_VANGUARD, TOD_DAY, 1);
-  g_pl.x = 1480.0f; g_pl.y = 1540.0f; g_pl.yaw = -0.25f;
+  player_radar_jump(2920.0f, 2940.0f); // Test Click-on-Radar Quick-Jump straight to University Track!
+  g_pl.yaw = -0.25f;
   player_toggle_transform(); // Transform into JET FIGHTER!
   for (int i = 0; i < 45; i++) {
-    PlayerInput in = {0}; in.moveX = 0.6f; in.moveY = -0.2f; in.mouseSX = 260; in.mouseSY = 110;
+    PlayerInput in = {0}; in.moveX = 0.5f; in.moveY = -0.15f; in.mouseSX = 340; in.mouseSY = 150;
     game_step(in);
   }
   game_render_world();
-  hud_draw_all(60.0f, 260, 110);
-  write_ppm("captures/v3_school_jet.ppm");
-  printf("Shot 2: Grand School Campus + VANGUARD Jet Mode (altMode=%d transformK=%.2f)\n", g_pl.altMode, g_pl.transformK);
+  hud_draw_all(60.0f, 340, 150);
+  write_ppm("captures/v4_school_jet.ppm");
+  printf("Shot 2: Grand Campus Track + VANGUARD Jet Mode (pos=%.0f,%.0f altMode=%d transformK=%.2f)\n", g_pl.x, g_pl.y, g_pl.altMode, g_pl.transformK);
 
-  // 3) Grand Corridor Village + School Bus Traffic + RAIN (Civilians w/ Umbrellas + Wet Asphalt!) + ANVIL-IV SIEGE TANK!
+  // 3) Grand Crossroads Village + School Bus Traffic + RAIN (Umbrellas + Wet Asphalt!) + ANVIL-IV SIEGE TANK!
   game_start_mission(0, CHASSIS_ANVIL, TOD_DUSK, 1);
   core_set_weather(WTH_RAIN); mats_update_tod();
-  g_pl.x = 1860.0f; g_pl.y = 1890.0f; g_pl.yaw = -0.6f;
+  g_pl.x = 3560.0f; g_pl.y = 3590.0f; g_pl.yaw = -0.5f;
   player_toggle_transform(); // Transform into SIEGE TANK!
   for (int i = 0; i < 45; i++) {
-    PlayerInput in = {0}; in.mouseSX = 240; in.mouseSY = 115;
+    PlayerInput in = {0}; in.mouseSX = 320; in.mouseSY = 165;
     game_step(in);
   }
   game_render_world();
-  hud_draw_all(60.0f, 240, 115);
-  write_ppm("captures/v3_rain_village_tank.ppm");
-  printf("Shot 3: Rain Dusk Village + Traffic + ANVIL Siege Tank (weather=%d altMode=%d)\n", curWeather, g_pl.altMode);
+  hud_draw_all(60.0f, 320, 165);
+  write_ppm("captures/v4_rain_village_tank.ppm");
+  printf("Shot 3: Rain Dusk Crossroads + Traffic + ANVIL Siege Tank (weather=%d altMode=%d)\n", curWeather, g_pl.altMode);
 
   // 4) Neo-Pacific Night City + THUNDERSTORM FORKED LIGHTNING + Headlights + Red Alert Sidebar (ENGLISH HUD!)
   g_lang = LANG_EN;
   g_game.autoPilot = 1;
   game_start_mission(3, CHASSIS_KESTREL, TOD_NIGHT, 1);
   core_set_weather(WTH_STORM); mats_update_tod();
-  g_pl.x = 1640.0f; g_pl.y = 1140.0f;
-  spawn_emech(CHASSIS_E_BOSS, 1820.0f, 1020.0f, 1);
+  g_pl.x = 3260.0f; g_pl.y = 2280.0f;
+  spawn_emech(CHASSIS_E_BOSS, 3480.0f, 2120.0f, 1);
   for (int i = 0; i < 40; i++) { PlayerInput in = {0}; game_step(in); }
-  // Force active forked lightning bolt peak for crisp verification screenshot!
-  stormFlashK = 0.85f; lightningSX = 155.0f; lightningSY = 155.0f; lightningSeed = 9991u;
+  stormFlashK = 0.85f; lightningSX = 210.0f; lightningSY = 205.0f; lightningSeed = 9991u;
   game_render_world();
-  hud_draw_all(60.0f, 200, 110);
-  write_ppm("captures/v3_storm_city_en.ppm");
+  hud_draw_all(60.0f, 260, 150);
+  write_ppm("captures/v4_storm_city_en.ppm");
   printf("Shot 4: Night City Thunderstorm + Lightning + Red Alert EN Sidebar OK\n");
 
-  // 5) Red Foundry Winter SNOW BLIZZARD + KILN-VIII Siege Tank + TSAR-VULCAN Boss (ZH-TW HUD!)
+  // 5) Red Foundry Winter SNOW BLIZZARD + KILN-VIII + TSAR-VULCAN Boss (ZH-TW 10x10 HUD!)
   g_lang = LANG_ZH;
   game_start_mission(5, CHASSIS_KILN, TOD_DUSK, 1);
   core_set_weather(WTH_SNOW); mats_update_tod();
-  g_pl.x = 2048.0f; g_pl.y = 1180.0f;
-  spawn_emech(CHASSIS_BOSS_VULCAN, 2048.0f, 1010.0f, 3);
+  g_pl.x = 4096.0f; g_pl.y = 2420.0f;
+  spawn_emech(CHASSIS_BOSS_VULCAN, 4096.0f, 2160.0f, 3);
   for (int i = 0; i < 40; i++) { PlayerInput in = {0}; game_step(in); }
   game_render_world();
-  hud_draw_all(60.0f, 200, 100);
-  write_ppm("captures/v3_snow_foundry.ppm");
+  hud_draw_all(60.0f, 260, 145);
+  write_ppm("captures/v4_snow_foundry.ppm");
   printf("Shot 5: Red Foundry Winter Snow Blizzard + TSAR-VULCAN Boss OK\n");
 
   // 6) Audio DSP Test: Rain Bed + Blizzard Bed + Thunderclap + Car Horn + Transform SFX + All 6 BGM!

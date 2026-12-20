@@ -32,7 +32,7 @@ app: build/grain_and_steel
 
 reel: build/grain_and_steel
 	./build/grain_and_steel --reel build/reel.rgb build/reel.wav 15
-	ffmpeg -hide_banner -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 480x270 -r 60 -i build/reel.rgb -i build/reel.wav \
+	ffmpeg -hide_banner -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 640x360 -r 60 -i build/reel.rgb -i build/reel.wav \
 	  -vf "scale=1920:1080:flags=neighbor,format=yuv420p" \
 	  -c:v libx264 -crf 16 -tune animation -preset medium -c:a aac -b:a 192k -movflags +faststart -shortest captures/grain_and_steel_trailer_1080p60.mp4
 	rm -f build/reel.rgb build/reel.wav

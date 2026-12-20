@@ -229,13 +229,13 @@ static void props_models_build(void) {
 
 // ---------------------------------------------------------------- Active world props
 typedef struct { float x, y, sc; int var, style; float bx, by, vx, vy; } TreeProp;
-#define MAX_TREES 180
+#define MAX_TREES 320
 static TreeProp trees[MAX_TREES];
 static int nTrees;
 
 typedef struct { V3 p; float yaw; int kind, var, burnt, alive; float hp; } StaticProp;
 enum { PROP_HAY = 0, PROP_SCARE, PROP_TRACTOR, PROP_POLE, PROP_LAMP, PROP_CAR, PROP_BARRICADE, PROP_FOUNTAIN, PROP_FLAGPOLE, PROP_GOAL };
-#define MAX_PROPS 280
+#define MAX_PROPS 420
 static StaticProp props[MAX_PROPS];
 static int nProps;
 static float scareBend[2], scareVel[2];
@@ -317,9 +317,9 @@ static void props_draw_all(int shadowOnly, float t) {
     TreeProp *tr = &trees[i];
     if (tr->x < camX - 240.0f || tr->x > camX + W + 120.0f ||
         tr->y < camY / SY - 180.0f || tr->y > (camY + H) / SY + 220.0f) continue;
-    mscale = tr->sc * 0.64f;
+    mscale = tr->sc * 0.50f;
     shear[0] = tr->bx; shear[1] = tr->by;
-    shear[2] = (tr->style == 0 ? 120.0f : (tr->style == 2 ? 78.0f : (tr->style == 3 ? 90.0f : 72.0f))) * tr->sc * 0.64f;
+    shear[2] = (tr->style == 0 ? 120.0f : (tr->style == 2 ? 78.0f : (tr->style == 3 ? 90.0f : 72.0f))) * tr->sc * 0.50f;
     cloudNow = cloud_shade(tr->x, tr->y, t);
     Model *tm = (tr->style == 0) ? T_poplar[tr->var % 3] :
                 (tr->style == 1) ? T_pine[tr->var % 2] :
@@ -335,7 +335,7 @@ static void props_draw_all(int shadowOnly, float t) {
     if (p->kind != PROP_POLE && (p->p.x < camX - 180.0f || p->p.x > camX + W + 180.0f ||
         p->p.y < camY / SY - 140.0f || p->p.y > (camY + H) / SY + 180.0f)) continue;
     cloudNow = cloud_shade(p->p.x, p->p.y, t);
-    mscale = 0.64f;
+    mscale = 0.50f;
     switch (p->kind) {
       case PROP_HAY:
         draw_model(P_hay, xf(rotZ(p->yaw), p->p), O_PROP, shadowOnly);
@@ -355,9 +355,9 @@ static void props_draw_all(int shadowOnly, float t) {
           V3 a = props[lastPoleIdx].p, b = p->p;
           if (hypotf(b.x - a.x, b.y - a.y) < 330.0f) {
             float ox = cosf(p->yaw) * 6.8f, oy = sinf(p->yaw) * 6.8f;
-            draw_wire(v3(a.x + ox, a.y + oy, 44.0f), v3(b.x + ox, b.y + oy, 44.0f));
-            draw_wire(v3(a.x - ox, a.y - oy, 44.0f), v3(b.x - ox, b.y - oy, 44.0f));
-            draw_wire(v3(a.x, a.y, 47.5f), v3(b.x, b.y, 47.5f));
+            draw_wire(v3(a.x + ox, a.y + oy, 34.5f), v3(b.x + ox, b.y + oy, 34.5f));
+            draw_wire(v3(a.x - ox, a.y - oy, 34.5f), v3(b.x - ox, b.y - oy, 34.5f));
+            draw_wire(v3(a.x, a.y, 37.0f), v3(b.x, b.y, 37.0f));
           }
         }
         lastPoleIdx = i;

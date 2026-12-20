@@ -94,7 +94,26 @@ static void ui_ra_pips(int x, int y, int w, int h, float frac) {
 
 static inline int hud_sidebar_width(void) {
   if (g_game.state != GS_PLAYING || g_game.hideHud || !g_game.showRadar) return 0;
-  return (W < 420) ? 84 : 98;
+  return (W < 560) ? 92 : 104;
+}
+
+static inline void hud_title_menu_metrics(int *ty, int *tboxH, int *by, int *rowH) {
+  int compact = (W < 560);
+  *ty = compact ? 12 : 24;
+  *tboxH = compact ? 46 : 56;
+  *by = *ty + *tboxH + (compact ? 8 : 12);
+  *rowH = compact ? 18 : 20;
+}
+
+static inline void hud_radar_rect(int *rx, int *ry, int *rw, int *rh) {
+  int compact = (W < 560);
+  int sbW = compact ? 92 : 104;
+  int sbX = W - sbW;
+  int lcdH = compact ? 12 : 14;
+  *rx = sbX + 11;
+  *ry = 4 + lcdH + 3;
+  *rw = sbW - 14;
+  *rh = compact ? 62 : 72;
 }
 
 // Classic Red Alert On-Unit Green Selection Brackets & Segmented Health Pips directly on the battlefield!
@@ -102,45 +121,45 @@ static void hud_draw_unit_pips(int viewW) {
   // 1) Player Mech green selection box + health bar
   if (g_pl.hp > 0.0f) {
     int sx, sy; float d;
-    proj(g_pl.x, g_pl.y, g_pl.alt + 4.0f, &sx, &sy, &d);
+    proj(g_pl.x, g_pl.y, g_pl.alt + 3.0f, &sx, &sy, &d);
     if (sx > 10 && sx < viewW - 10 && sy > 12 && sy < H - 10) {
-      int bw = 13, bh = 16;
+      int bw = 10, bh = 12;
       uint8_t r = g_pl.altMode ? 90 : 72, g = 248, b = g_pl.altMode ? 255 : 112;
       // 4 crisp corner RTS selection brackets
-      ui_line(sx - bw, sy - bh - 12, sx - bw + 3, sy - bh - 12, r, g, b);
-      ui_line(sx - bw, sy - bh - 12, sx - bw, sy - bh - 9, r, g, b);
-      ui_line(sx + bw - 3, sy - bh - 12, sx + bw, sy - bh - 12, r, g, b);
-      ui_line(sx + bw, sy - bh - 12, sx + bw, sy - bh - 9, r, g, b);
-      ui_line(sx - bw, sy + 4, sx - bw + 3, sy + 4, r, g, b);
-      ui_line(sx - bw, sy + 1, sx - bw, sy + 4, r, g, b);
-      ui_line(sx + bw - 3, sy + 4, sx + bw, sy + 4, r, g, b);
-      ui_line(sx + bw, sy + 1, sx + bw, sy + 4, r, g, b);
-      ui_ra_pips(sx - 12, sy - bh - 17, 24, 3, g_pl.hp / maxf(1.0f, g_pl.maxHp));
+      ui_line(sx - bw, sy - bh - 10, sx - bw + 3, sy - bh - 10, r, g, b);
+      ui_line(sx - bw, sy - bh - 10, sx - bw, sy - bh - 7, r, g, b);
+      ui_line(sx + bw - 3, sy - bh - 10, sx + bw, sy - bh - 10, r, g, b);
+      ui_line(sx + bw, sy - bh - 10, sx + bw, sy - bh - 7, r, g, b);
+      ui_line(sx - bw, sy + 3, sx - bw + 3, sy + 3, r, g, b);
+      ui_line(sx - bw, sy, sx - bw, sy + 3, r, g, b);
+      ui_line(sx + bw - 3, sy + 3, sx + bw, sy + 3, r, g, b);
+      ui_line(sx + bw, sy, sx + bw, sy + 3, r, g, b);
+      ui_ra_pips(sx - 9, sy - bh - 14, 18, 2, g_pl.hp / maxf(1.0f, g_pl.maxHp));
     }
   }
   // 2) Enemy Mechs health pips
   for (int i = 0; i < MAX_EMECH; i++) if (emechs[i].alive) {
     int sx, sy; float d;
-    proj(emechs[i].x, emechs[i].y, emechs[i].alt + (emechs[i].isBoss ? 56.0f : 34.0f), &sx, &sy, &d);
+    proj(emechs[i].x, emechs[i].y, emechs[i].alt + (emechs[i].isBoss ? 44.0f : 26.0f), &sx, &sy, &d);
     if (sx > 14 && sx < viewW - 14 && sy > 12 && sy < H - 8) {
-      int pw = emechs[i].isBoss ? 32 : 18;
-      ui_ra_pips(sx - pw / 2, sy - 4, pw, 3, emechs[i].hp / maxf(1.0f, emechs[i].maxHp));
+      int pw = emechs[i].isBoss ? 26 : 15;
+      ui_ra_pips(sx - pw / 2, sy - 3, pw, 2, emechs[i].hp / maxf(1.0f, emechs[i].maxHp));
     }
   }
   // 3) Enemy Tanks/APCs health pips
   for (int i = 0; i < MAX_VEH; i++) if (vehicles[i].alive) {
     int sx, sy; float d;
-    proj(vehicles[i].x, vehicles[i].y, 20.0f, &sx, &sy, &d);
+    proj(vehicles[i].x, vehicles[i].y, 16.0f, &sx, &sy, &d);
     if (sx > 12 && sx < viewW - 12 && sy > 12 && sy < H - 8) {
-      ui_ra_pips(sx - 8, sy - 4, 16, 2, vehicles[i].hp / maxf(1.0f, vehicles[i].maxHp));
+      ui_ra_pips(sx - 7, sy - 3, 14, 2, vehicles[i].hp / maxf(1.0f, vehicles[i].maxHp));
     }
   }
   // 4) Objective Radar Towers pulsing target pips
   for (int i = 0; i < nBldgs; i++) if (bldgs[i].active && bldgs[i].isObjective && bldgs[i].state < BSTATE_COLLAPSING) {
     int sx, sy; float d;
-    proj(bldgs[i].x, bldgs[i].y, bldgs[i].h + 8.0f, &sx, &sy, &d);
+    proj(bldgs[i].x, bldgs[i].y, bldgs[i].h + 6.0f, &sx, &sy, &d);
     if (sx > 16 && sx < viewW - 16 && sy > 12 && sy < H - 8) {
-      ui_ra_pips(sx - 12, sy - 4, 24, 3, bldgs[i].hp / maxf(1.0f, bldgs[i].maxHp));
+      ui_ra_pips(sx - 10, sy - 3, 20, 2, bldgs[i].hp / maxf(1.0f, bldgs[i].maxHp));
     }
   }
 }
@@ -211,16 +230,18 @@ static void hud_draw_cmd_icon(int idx, int cx, int cy) {
 
 // Compute exact layout of the 8 Red Alert Sidebar Command Buttons (shared between draw & click hit-test!)
 static void hud_sidebar_btn_rect(int idx, int *bx, int *by, int *bw, int *bh) {
-  int compact = (W < 420);
-  int sbW = compact ? 84 : 98;
+  int compact = (W < 560);
+  int sbW = compact ? 92 : 104;
   int sbX = W - sbW;
   int gx0 = sbX + 11;
-  int cw = (sbW - 15) / 2;
-  int ch = compact ? 22 : 27;
-  int gy0 = compact ? 69 : 84;
+  int cw = (sbW - 16) / 2;
+  int ch = compact ? 32 : 40;
+  int rx, ry, rw, rh;
+  hud_radar_rect(&rx, &ry, &rw, &rh);
+  int gy0 = ry + rh + 4;
   int col = idx & 1, row = idx >> 1;
   *bx = gx0 + col * (cw + 2);
-  *by = gy0 + row * (ch + 2);
+  *by = gy0 + row * (ch + (compact ? 2 : 3));
   *bw = cw;
   *bh = ch;
 }
@@ -230,7 +251,17 @@ static int hud_handle_sidebar_click(int sx, int sy) {
   int sbW = hud_sidebar_width();
   if (sbW <= 0 || sx < W - sbW) return 0;
 
-  // Check 8 Red Alert Command Tiles
+  // 1) Click-on-Radar Quick-Jump across the 8192x6144 continent!
+  int rx, ry, rw, rh;
+  hud_radar_rect(&rx, &ry, &rw, &rh);
+  if (sx >= rx && sx < rx + rw && sy >= ry && sy < ry + rh) {
+    float wx = ((sx - rx) + 0.5f) / (float)rw * (float)WX;
+    float wy = ((sy - ry) + 0.5f) / (float)rh * (float)WYD;
+    player_radar_jump(wx, wy);
+    return 1;
+  }
+
+  // 2) Check 8 Red Alert Command Tiles
   for (int i = 0; i < 8; i++) {
     int bx, by, bw, bh;
     hud_sidebar_btn_rect(i, &bx, &by, &bw, &bh);
@@ -278,7 +309,7 @@ static int hud_handle_sidebar_click(int sx, int sy) {
 }
 
 static void hud_draw_red_alert_sidebar(float fpsNow) {
-  int compact = (W < 420);
+  int compact = (W < 560);
   int zh = (g_lang == LANG_ZH);
   int sbW = hud_sidebar_width();
   if (sbW <= 0) return;
@@ -289,9 +320,9 @@ static void hud_draw_red_alert_sidebar(float fpsNow) {
   ui_rect(sbX + 1, 1, sbW - 2, 2, 198, 42, 34); // Iconic Red Alert crimson trim bar!
 
   // ---- 1) Classic Red Alert Amber Credits/Score LCD at Top
-  int lcdX = sbX + 10, lcdY = 4, lcdW = sbW - 13, lcdH = compact ? 11 : 13;
+  int lcdX = sbX + 10, lcdY = 4, lcdW = sbW - 13, lcdH = compact ? 12 : 14;
   ui_bevel_box(lcdX, lcdY, lcdW, lcdH, 8, 12, 10, 1);
-  ui_printf(lcdX + 3, lcdY + (compact ? 2 : 3), 255, 208, 68, "$%06d", g_game.score);
+  ui_printf(lcdX + 4, lcdY + (compact ? 2 : 3), 255, 208, 68, "$%06d", g_game.score);
 
   // ---- 2) Left Vertical Segmented Power/Energy Bar (Classic Red Alert Power Meter!)
   int pbX = sbX + 3, pbY = lcdY + 1, pbW = 5, pbH = H - 8;
@@ -312,9 +343,9 @@ static void hud_draw_red_alert_sidebar(float fpsNow) {
     }
   }
 
-  // ---- 3) Live Color Biome Minimap Radar w/ Animated Scanline!
-  int rx = sbX + 11, ry = lcdY + lcdH + 3;
-  int rw = sbW - 14, rh = compact ? 47 : 60;
+  // ---- 3) Live Color Biome Minimap Radar w/ Animated Scanline & Click-to-Jump!
+  int rx, ry, rw, rh;
+  hud_radar_rect(&rx, &ry, &rw, &rh);
   ui_bevel_box(rx - 1, ry - 1, rw + 2, rh + 2, 8, 12, 16, 1);
   int scanRow = (frameN / 2) % rh;
   for (int j = 0; j < rh; j++) {
@@ -371,12 +402,12 @@ static void hud_draw_red_alert_sidebar(float fpsNow) {
     int active = (i == 0 && g_pl.altMode) || (i == 7 && g_game.autoPilot) || (i == 2 && curWeather != WTH_CLEAR);
     ui_bevel_box(bx, by, bw, bh, active ? 52 : 34, active ? 68 : 41, active ? 84 : 50, active);
     if (active) ui_frame(bx, by, bw, bh, 248, 196, 68);
-    hud_draw_cmd_icon(i, bx + bw / 2, by + (compact ? 5 : 7));
-    // Crisp label at bottom of icon tile
+    hud_draw_cmd_icon(i, bx + bw / 2, by + (compact ? 9 : 12));
+    // Crisp 10x10 ZH / 5x7 EN label at bottom of icon tile with clean steel breathing room!
     const char *lbl = (i == 0 && g_pl.altMode) ? form_label()
                     : (i == 2 ? weather_label(curWeather)
                     : (i == 3 ? tod_label(curTod) : T(btnLabels[i])));
-    ui_printf_center(bx + bw / 2, by + bh - (zh ? 13 : 9), 1, active ? 255 : 210, active ? 236 : 222, active ? 130 : 232, "%s", lbl);
+    ui_printf_center(bx + bw / 2, by + bh - (zh ? 13 : 10), 1, active ? 255 : 210, active ? 236 : 222, active ? 130 : 232, "%s", lbl);
     // Classic Red Alert vertical recharge sweep overlay!
     float cdFrac = 0.0f;
     if (i == 1 && g_pl.pdCD > 0.0f) cdFrac = clampf(g_pl.pdCD / 3.2f, 0.0f, 1.0f);
@@ -387,19 +418,21 @@ static void hud_draw_red_alert_sidebar(float fpsNow) {
     }
   }
 
-  // ---- 5) Bottom Selected Unit Telemetry Card (National Flag + Mech + Form + HP Pips + FPS)
-  int uy = compact ? 167 : 202;
+  // ---- 5) Bottom Selected Unit Telemetry Card (National Flag + Mech + Form + HP Pips + Coords + FPS)
+  int uy = compact ? 223 : 273;
   int uh = H - uy - 3;
   ui_bevel_box(sbX + 11, uy, sbW - 14, uh, 14, 18, 24, 1);
   static const int CHASSIS_FLAG[6] = {0, 1, 2, 3, 5, 4};
-  hud_draw_flag(sbX + 14, uy + 4, CHASSIS_FLAG[((int)g_pl.ch >= 0 && (int)g_pl.ch < 6) ? (int)g_pl.ch : 0]);
-  ui_printf(sbX + 29, uy + (zh ? 2 : 4), 130, 238, 255, "%s", chassis_name_short(g_pl.ch));
-  ui_ra_pips(sbX + 15, uy + (compact ? 17 : 19), sbW - 22, compact ? 4 : 5, g_pl.hp / maxf(1.0f, g_pl.maxHp));
-  // Heat mini-bar + Form & FPS
-  int hy = uy + (compact ? 24 : 28);
+  hud_draw_flag(sbX + 14, uy + 5, CHASSIS_FLAG[((int)g_pl.ch >= 0 && (int)g_pl.ch < 6) ? (int)g_pl.ch : 0]);
+  ui_printf(sbX + 30, uy + (zh ? 4 : 5), 130, 238, 255, "%s", chassis_name_short(g_pl.ch));
+  ui_ra_pips(sbX + 15, uy + (compact ? 19 : 21), sbW - 22, compact ? 4 : 5, g_pl.hp / maxf(1.0f, g_pl.maxHp));
+  int hy = uy + (compact ? 27 : 31);
   ui_bar(sbX + 14, hy, sbW - 20, 4, g_pl.heat / 100.0f, g_pl.overheated ? 255 : 245, g_pl.overheated ? 55 : 155, 48);
-  ui_printf(sbX + 14, hy + 6, 255, 224, 120, "%s", form_label());
-  ui_printf(sbX + sbW - (compact ? 29 : 34), hy + 7, 155, 225, 175, "%2.0fF", fpsNow);
+  ui_printf(sbX + 14, hy + 7, 255, 224, 120, "%s", form_label());
+  ui_printf(sbX + sbW - (compact ? 27 : 30), hy + (zh ? 8 : 7), 155, 225, 175, "%2.0fF", fpsNow);
+  if (uh >= 56) {
+    ui_printf(sbX + 14, uy + uh - 11, 130, 168, 195, "%04d,%04d", (int)g_pl.x, (int)g_pl.y);
+  }
 }
 
 static void hud_draw_crosshair(float mx, float my) {
@@ -431,41 +464,38 @@ static void hud_draw_crosshair(float mx, float my) {
 }
 
 static void hud_draw_all(float fpsNow, float mouseSX, float mouseSY) {
-  int compact = (W < 420);
+  int compact = (W < 560);
   int zh = (g_lang == LANG_ZH);
 
   if (g_game.state == GS_TITLE) {
-    ui_rect_alpha(0, 0, W, compact ? 14 : 20, 8, 12, 18, 185);
-    ui_rect_alpha(0, H - (compact ? 18 : 22), W, compact ? 18 : 22, 8, 12, 18, 210);
+    ui_rect_alpha(0, 0, W, compact ? 12 : 16, 8, 12, 18, 165);
+    ui_rect_alpha(0, H - (compact ? 16 : 18), W, compact ? 16 : 18, 8, 12, 18, 195);
 
-    int ty = compact ? 4 : 12;
-    int tboxW = compact ? 334 : 388;
-    int tboxH = compact ? 48 : 62;
-    ui_rect_alpha(W / 2 - tboxW / 2, ty, tboxW, tboxH, 10, 14, 20, 200);
+    int ty, tboxH, by, rowH;
+    hud_title_menu_metrics(&ty, &tboxH, &by, &rowH);
+    int tboxW = compact ? 296 : 332;
+    ui_rect_alpha(W / 2 - tboxW / 2, ty, tboxW, tboxH, 10, 14, 20, 195);
     ui_frame(W / 2 - tboxW / 2, ty, tboxW, tboxH, 198, 62, 48); // Red Alert crimson accent!
-    ui_printf_center(W / 2, ty + (compact ? 4 : 6), (zh && compact) ? 2 : (zh ? 2 : (compact ? 2 : 3)),
-                     255, 224, 120, "%s", T(STR_GAME_TITLE));
-    ui_printf_center(W / 2, ty + (compact ? 32 : 33), 1, 145, 232, 255, "%s", T(STR_GAME_SUBTITLE));
-    if (!compact) ui_printf_center(W / 2, ty + 47, 1, 205, 215, 228, "%s", T(STR_WORLD_LORE_BANNER));
+    ui_printf_center(W / 2, ty + (compact ? 5 : 6), 2, 255, 224, 120, "%s", T(STR_GAME_TITLE));
+    ui_printf_center(W / 2, ty + (compact ? 30 : 30), 1, 145, 232, 255, "%s", T(STR_GAME_SUBTITLE));
+    if (!compact) ui_printf_center(W / 2, ty + 43, 1, 205, 215, 228, "%s", T(STR_WORLD_LORE_BANNER));
 
-    int bw = compact ? 334 : 388;
-    int rowH = compact ? 20 : 23;
+    int bw = compact ? 296 : 332;
     int bh = 10 + 6 * rowH;
     int bx = W / 2 - bw / 2;
-    int by = ty + tboxH + (compact ? 4 : 8);
-    ui_rect_alpha(bx, by, bw, bh, 10, 14, 22, 228);
+    ui_rect_alpha(bx, by, bw, bh, 10, 14, 22, 218);
     ui_frame(bx, by, bw, bh, 120, 165, 195);
 
     static const int MENU_FLAGS[6] = {5, 0, 1, 2, 3, 4};
     for (int i = 0; i < 6; i++) {
       int oy = by + 6 + i * rowH;
       int sel = (g_game.titleSel == i);
-      if (sel) ui_rect_alpha(bx + 5, oy - 2, bw - 10, rowH - 3, 122, 34, 30, 225);
-      hud_draw_flag(bx + 10, oy + (zh ? 2 : 0), MENU_FLAGS[i]);
+      if (sel) ui_rect_alpha(bx + 5, oy - 2, bw - 10, rowH - 3, 122, 34, 30, 220);
+      hud_draw_flag(bx + 10, oy + (zh ? 1 : 0), MENU_FLAGS[i]);
       ui_printf(bx + 28, oy, sel ? 255 : 195, sel ? 236 : 205, sel ? 130 : 218,
                 "%s%s", sel ? ">" : " ", T((StrId)(STR_OP1_MENU + i)));
     }
-    ui_printf_center(W / 2, H - (compact ? 15 : 17), 1, 175, 215, 235,
+    ui_printf_center(W / 2, H - (compact ? 13 : 14), 1, 175, 215, 235,
                      compact ? "%s | %s" : "%s  [%s]",
                      compact ? T(STR_TITLE_HINT_COMPACT) : T(STR_TITLE_HINT_FULL),
                      chassis_name_short(g_pl.ch));
@@ -480,25 +510,25 @@ static void hud_draw_all(float fpsNow, float mouseSX, float mouseSY) {
   // ---- On-Unit Red Alert Selection Brackets & Segmented Health Pips!
   hud_draw_unit_pips(viewW);
 
-  // ---- Minimal Top-Left Mission & Tactical Strip (keeps entire left battlefield wide open!)
+  // ---- Ultra-Slim Top-Left Mission & Tactical Strip (keeps entire left panoramic battlefield wide open!)
   int objsLeft = 0, enemiesLeft = 0;
   for (int i = 0; i < nBldgs; i++) if (bldgs[i].active && bldgs[i].isObjective && bldgs[i].state < BSTATE_COLLAPSING) objsLeft++;
   for (int i = 0; i < MAX_SOL; i++) if (soldiers[i].state >= H_WALK && soldiers[i].state <= H_RUN) enemiesLeft++;
   for (int i = 0; i < MAX_VEH; i++) if (vehicles[i].alive) enemiesLeft++;
   for (int i = 0; i < MAX_EMECH; i++) if (emechs[i].alive) enemiesLeft++;
 
-  int mw = minf((float)(viewW - 10), (float)(compact ? 258 : 295));
-  int mh = zh ? 27 : 21;
-  ui_rect_alpha(4, 4, mw, mh, 10, 14, 20, 190);
+  int mw = minf((float)(viewW - 12), (float)(compact ? 228 : 252));
+  int mh = zh ? 26 : 19;
+  ui_rect_alpha(4, 4, mw, mh, 10, 14, 20, 180);
   ui_frame(4, 4, mw, mh, 155, 52, 46);
-  ui_printf(9, 6, 255, 224, 125, "%s", mission_label(g_game.mission));
+  ui_printf(8, 5, 255, 224, 125, "%s", mission_label(g_game.mission));
   if (objsLeft > 0) {
-    ui_printf(9, zh ? 17 : 14, 255, 118, 95,
-              "%s:%d  %s:%d  [%s/%s]", T(STR_HUD_RADAR_TGT), objsLeft, T(STR_HUD_HOSTILES), enemiesLeft,
+    ui_printf(8, zh ? 17 : 13, 255, 118, 95,
+              "%s:%d %s:%d [%s/%s]", T(STR_HUD_RADAR_TGT), objsLeft, T(STR_HUD_HOSTILES), enemiesLeft,
               weather_label(curWeather), tod_label(curTod));
   } else {
-    ui_printf(9, zh ? 17 : 14, 165, 232, 255,
-              "%s%d  %s:%d  [%s/%s]", T(STR_HUD_WAVE), g_game.wave, T(STR_HUD_HOSTILES), enemiesLeft,
+    ui_printf(8, zh ? 17 : 13, 165, 232, 255,
+              "%s%d %s:%d [%s/%s]", T(STR_HUD_WAVE), g_game.wave, T(STR_HUD_HOSTILES), enemiesLeft,
               weather_label(curWeather), tod_label(curTod));
   }
 
@@ -507,9 +537,9 @@ static void hud_draw_all(float fpsNow, float mouseSX, float mouseSY) {
     int bbw = minf((float)(viewW - 16), (float)(compact ? 185 : 220));
     int bby = 4 + mh + 3;
     StrId bossStr = emechs[i].isBoss == 1 ? STR_BOSS_COLOSSUS : (emechs[i].isBoss == 2 ? STR_BOSS_PHARAOH : STR_BOSS_VULCAN);
-    ui_rect_alpha(viewW / 2 - bbw / 2, bby, bbw, zh ? 21 : 17, 28, 8, 10, 218);
+    ui_rect_alpha(viewW / 2 - bbw / 2, bby, bbw, zh ? 20 : 16, 28, 8, 10, 212);
     ui_printf_center(viewW / 2, bby + 1, 1, 255, 95, 75, "%s", T(bossStr));
-    ui_bar(viewW / 2 - (bbw - 10) / 2, bby + (zh ? 13 : 10), bbw - 10, 5, emechs[i].hp / emechs[i].maxHp, 245, 52, 42);
+    ui_bar(viewW / 2 - (bbw - 10) / 2, bby + (zh ? 12 : 9), bbw - 10, 4, emechs[i].hp / emechs[i].maxHp, 245, 52, 42);
     break;
   }
 
@@ -517,16 +547,16 @@ static void hud_draw_all(float fpsNow, float mouseSX, float mouseSY) {
   if (g_game.toastTimer > 0.0f) {
     const char *msg = g_game.toastCustom[0] ? g_game.toastCustom : T(g_game.toastId);
     int tw = minf((float)(viewW - 10), (float)(ui_text_width(msg, 1) + 14));
-    int th = zh ? 16 : 13;
-    int ty = H - (compact ? 22 : 34);
-    ui_rect_alpha(viewW / 2 - tw / 2, ty, tw, th, 14, 20, 30, 218);
+    int th = zh ? 14 : 12;
+    int ty = H - (compact ? 19 : 29);
+    ui_rect_alpha(viewW / 2 - tw / 2, ty, tw, th, 14, 20, 30, 212);
     ui_frame(viewW / 2 - tw / 2, ty, tw, th, 240, 192, 84);
     ui_printf_center(viewW / 2, ty + 2, 1, 255, 235, 145, "%s", msg);
   }
 
   if (!compact) {
-    ui_rect_alpha(0, H - (zh ? 14 : 11), viewW, zh ? 14 : 11, 6, 10, 14, 185);
-    ui_printf_center(viewW / 2, H - (zh ? 12 : 9), 1, 175, 195, 210, "%s", T(STR_CTRL_STRIP));
+    ui_rect_alpha(0, H - (zh ? 13 : 10), viewW, zh ? 13 : 10, 6, 10, 14, 165);
+    ui_printf_center(viewW / 2, H - (zh ? 11 : 8), 1, 175, 195, 210, "%s", T(STR_CTRL_STRIP));
   }
 
   // ---- Iconic Right-Side Red Alert Tactical Command Sidebar!

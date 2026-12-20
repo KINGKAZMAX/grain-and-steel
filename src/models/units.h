@@ -4,7 +4,7 @@
 
 #include "mechs.h"
 
-#define HS 0.86f // Red Alert panoramic miniature infantry & civilian scale!
+#define HS 0.68f // Crisp Red Alert 2 miniature infantry & civilian scale!
 
 static Model *H_torso, *H_head, *H_leg, *H_arm, *H_rifle, *H_rpg;
 static Model *H_civ_torso[3], *H_civ_head[3], *H_umbrella[2];
@@ -343,7 +343,7 @@ static void traffic_draw(const TrafficVeh *v, int shadowOnly) {
            : (v->kind == TVEH_PICKUP ? V_pickup : V_sedan[v->var % 3])));
   cloudNow = cloud_shade(v->x, v->y, simT);
   flashAmt = v->flash;
-  mscale = 0.62f;
+  mscale = 0.50f;
   draw_model(m, xf(m3mul(rotZ(v->yaw), rotX(v->burnt ? 0.12f : 0.0f)), v3(v->x, v->y, 0.0f)), O_VEHICLE, shadowOnly);
   mscale = 1.0f;
   flashAmt = 0.0f;

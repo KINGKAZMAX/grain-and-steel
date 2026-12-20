@@ -47,20 +47,20 @@ static int run_headless_reel(const char *rawVideoPath, const char *wavPath, int 
     int localF = f - act * actLen;
     if (localF == 0 && act > 0) {
       if (act == 1) {
-        game_start_mission(1, CHASSIS_PALADIN, TOD_DUSK, 1);
-        g_pl.x = 1536.0f; g_pl.y = 1320.0f;
+        game_start_mission(2, CHASSIS_PALADIN, TOD_DUSK, 1);
+        g_pl.x = 4096.0f; g_pl.y = 3200.0f;
       } else if (act == 2) {
-        game_start_mission(2, CHASSIS_KESTREL, TOD_NIGHT, 1);
-        g_pl.x = 1536.0f; g_pl.y = 1120.0f;
-        spawn_emech(CHASSIS_E_BOSS, 1690.0f, 990.0f, 1);
+        game_start_mission(3, CHASSIS_KESTREL, TOD_NIGHT, 1);
+        g_pl.x = 4096.0f; g_pl.y = 3200.0f;
+        spawn_emech(CHASSIS_E_BOSS, 4340.0f, 3040.0f, 1);
       } else if (act == 3) {
-        game_start_mission(3, CHASSIS_SOLARIS, TOD_DAY, 1);
-        g_pl.x = 1536.0f; g_pl.y = 1320.0f;
-        spawn_emech(CHASSIS_BOSS_PHARAOH, 1720.0f, 1180.0f, 2);
+        game_start_mission(4, CHASSIS_SOLARIS, TOD_DAY, 1);
+        g_pl.x = 4096.0f; g_pl.y = 3420.0f;
+        spawn_emech(CHASSIS_BOSS_PHARAOH, 4320.0f, 3180.0f, 2);
       } else {
-        game_start_mission(4, CHASSIS_KILN, TOD_DUSK, 1);
-        g_pl.x = 1536.0f; g_pl.y = 1120.0f;
-        spawn_emech(CHASSIS_BOSS_VULCAN, 1536.0f, 940.0f, 3);
+        game_start_mission(5, CHASSIS_KILN, TOD_DUSK, 1);
+        g_pl.x = 4096.0f; g_pl.y = 2480.0f;
+        spawn_emech(CHASSIS_BOSS_VULCAN, 4096.0f, 2180.0f, 3);
       }
       g_game.camFX = g_pl.x; g_game.camFY = g_pl.y - 40.0f;
     }
@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
   SDL_Window *win = SDL_CreateWindow(
     "GRAIN & STEEL // 100% Procedural Voxel-Pixel Mech Combat",
     SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-    W * 3, H * 3,
+    W * 2, H * 2,
     SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
   );
   if (!win) { fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError()); return 1; }
@@ -161,10 +161,11 @@ int main(int argc, char **argv) {
       } else if (ev.type == SDL_MOUSEBUTTONDOWN) {
         if (ev.button.button == SDL_BUTTON_LEFT) {
           if (g_game.state == GS_TITLE) {
-            int by = 12 + 62 + 8;
+            int ty, tboxH, by, rowH;
+            hud_title_menu_metrics(&ty, &tboxH, &by, &rowH);
             for (int i = 0; i < 6; i++) {
-              int oy = by + 6 + i * 23;
-              if (mouseSY >= oy - 3 && mouseSY <= oy + 20) { g_game.titleSel = i; break; }
+              int oy = by + 6 + i * rowH;
+              if (mouseSY >= oy - 3 && mouseSY <= oy + rowH - 4) { g_game.titleSel = i; break; }
             }
             synth_play(SFX_UI_CLICK, 0.7f, 0.0f, 1.1f);
             game_start_mission(g_game.titleSel, g_pl.ch, TOD_DAY, 0);

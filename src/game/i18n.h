@@ -70,6 +70,7 @@ typedef enum {
   STR_TOAST_OVERHEAT, STR_TOAST_REPAIR,
   STR_TOAST_AI_ON, STR_TOAST_AI_OFF,
   STR_TOAST_LANG_SWITCH,
+  STR_TOAST_RADAR_JUMP,
   // Pause / Victory / Defeat
   STR_PAUSED,
   STR_PAUSE_L1, STR_PAUSE_L2, STR_PAUSE_L3, STR_PAUSE_L4,
@@ -129,7 +130,7 @@ static const char *I18N_ZH[STR_COUNT] = {
   "AI觀戰", "繁體中文",
   "上下選擇・點擊/Enter出擊・[1-6]機甲・[L]中/EN",
   "點擊任務出擊・[1-6]機甲・[L]切換中英",
-  "WASD移動 左鍵開火 右鍵飛彈 F變形 V天氣 T晝夜 1-6機甲 L中英",
+  "WASD移動 左鍵開火 右鍵飛彈 F變形 V天氣 T晝夜 點擊雷達空降 L中英",
 
   "第一波：東境麥海遭遇敵方步兵與裝甲車！",
   "第二波：敵軍主力坦克群與偵察機甲壓境！",
@@ -142,7 +143,7 @@ static const char *I18N_ZH[STR_COUNT] = {
   "最高警報：沙海霸主 [PHARAOH-TITAN] 現身綠洲！",
   "行動目標：攻入赤紅雪原鋼廠，摧毀三座核心塔！",
   "終極警報：赤紅熔爐 [TSAR-VULCAN] 全面覺醒！",
-  "星野城鄉學園戰區部署！[F]變形 [V]雨雪雷暴 [T]晝夜",
+  "星野8192超大戰區！[F]變形 [V]天氣 點擊雷達空降",
   "目標雷達塔已摧毀！戰功 +600",
   "敵軍超級首領已殲滅！戰功 +2500",
   "近防脈衝凌空擊爆來襲火箭！戰功 +120",
@@ -151,6 +152,7 @@ static const char *I18N_ZH[STR_COUNT] = {
   "自動影院戰鬥 AI：已啟動",
   "已切回手動駕駛模式",
   "語言已切換：繁體中文",
+  "雷達空降：已重新部署目標戰區！",
 
   "戰術暫停",
   "[ESC / P] 繼續作戰",
@@ -213,7 +215,7 @@ static const char *I18N_EN[STR_COUNT] = {
   "AI:ON", "ENGLISH",
   "[UP/DN] SELECT  [ENTER/CLICK] DEPLOY  [1-6] MECH  [L] ZH/EN",
   "TAP TO DEPLOY  |  [1-6] MECH  |  [L] ZH/EN",
-  "WASD:MOVE LMB:FIRE RMB:MSL F:XFORM V:WTH T:TOD 1-6:MECH L:ZH/EN",
+  "WASD:MOVE LMB:FIRE RMB:MSL F:XFORM V:WTH T:TOD CLICK RADAR:JUMP L:ZH/EN",
 
   "WAVE 1: ENEMY INFANTRY & APC IN EASTERN WHEAT!",
   "WAVE 2: ARMORED TANK CONVOY & SCOUT MECH INBOUND!",
@@ -226,7 +228,7 @@ static const char *I18N_EN[STR_COUNT] = {
   "WARNING! DESERT BOSS [PHARAOH-TITAN] DETECTED!",
   "OBJECTIVE: STORM WINTER FOUNDRY & DESTROY 3 CORES!",
   "ULTIMATE ALERT: BOSS [TSAR-VULCAN] AWAKENED!",
-  "GRAND CORRIDOR DEPLOYED! [F]TRANSFORM [V]WEATHER [T]DAY/NIGHT",
+  "8192x6144 GRAND CONTINENT! [F]XFORM [V]WEATHER CLICK RADAR TO JUMP",
   "OBJECTIVE RADAR TOWER DEMOLISHED! +600",
   "NATIONAL SUPER-BOSS DESTROYED! +2500",
   "POINT-DEFENSE AIRBURST INTERCEPT! +120",
@@ -235,6 +237,7 @@ static const char *I18N_EN[STR_COUNT] = {
   "AUTO-CINEMA BATTLE AI: ENGAGED",
   "MANUAL PILOT CONTROL: RESTORED",
   "LANGUAGE SWITCHED: ENGLISH",
+  "RADAR AIRDROP: REDEPLOYED TO SECTOR!",
 
   "PAUSED",
   "[ESC / P] RESUME BATTLE",

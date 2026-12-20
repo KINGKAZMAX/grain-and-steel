@@ -155,7 +155,7 @@ static int ui_text_width(const char *s, int scale) {
   while (*p) {
     uint32_t cp = ui_next_utf8(&p);
     if (cp == '\n') { if (w > maxW) maxW = w; w = 0; continue; }
-    if (cp >= 0x80) w += (ZH_GLYPH_W + 1) * scale;
+    if (cp >= 0x80) w += ZH_GLYPH_W * scale;
     else w += 6 * scale;
   }
   return w > maxW ? w : maxW;
@@ -171,7 +171,7 @@ static void ui_text_scale(int x, int y, int scale, uint8_t r, uint8_t g, uint8_t
 
   while (*p) {
     uint32_t cp = ui_next_utf8(&p);
-    if (cp == '\n') { cx = x; y += (hasZh ? 14 : 9) * scale; continue; }
+    if (cp == '\n') { cx = x; y += (hasZh ? (ZH_GLYPH_H + 2) : 9) * scale; continue; }
     if (cp >= 0x80) {
       const ZhGlyph *zg = font_zh_find(cp);
       if (zg) {
@@ -179,7 +179,7 @@ static void ui_text_scale(int x, int y, int scale, uint8_t r, uint8_t g, uint8_t
           for (int row = 0; row < ZH_GLYPH_H; row++) {
             uint16_t bits = zg->rows[row];
             for (int col = 0; col < ZH_GLYPH_W; col++) {
-              if (bits & (1u << (11 - col))) {
+              if (bits & (1u << ((ZH_GLYPH_W - 1) - col))) {
                 ui_rect(cx + col * scale + scale, y + row * scale + scale, scale, scale, 8, 10, 14);
               }
             }
@@ -188,13 +188,13 @@ static void ui_text_scale(int x, int y, int scale, uint8_t r, uint8_t g, uint8_t
         for (int row = 0; row < ZH_GLYPH_H; row++) {
           uint16_t bits = zg->rows[row];
           for (int col = 0; col < ZH_GLYPH_W; col++) {
-            if (bits & (1u << (11 - col))) {
+            if (bits & (1u << ((ZH_GLYPH_W - 1) - col))) {
               ui_rect(cx + col * scale, y + row * scale, scale, scale, r, g, b);
             }
           }
         }
       }
-      cx += (ZH_GLYPH_W + 1) * scale;
+      cx += ZH_GLYPH_W * scale;
     } else {
       const uint8_t *gl = font5x7_glyph((char)cp);
       if (shadow) {

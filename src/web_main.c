@@ -1,6 +1,7 @@
-// WebAssembly Entrypoint for GRAIN & STEEL v3 — Epoch 2089
-// (4096x3072 Mega-Worlds, School/City/Village, Living Humans & Traffic, Rain/Snow/Storm Lightning,
-//  18-Part Jet/Tank Mech Transformation, Red Alert Sidebar UI, 6-Nation BGM, Bilingual ZH-TW/EN).
+// WebAssembly Entrypoint for GRAIN & STEEL v4 — Epoch 2089
+// (8192x6144 Continental Mega-Worlds, 512x288 Panoramic Viewport, 10x10 Crisp Traditional Chinese Font,
+//  School/City/Village/Oasis, Living Humans & Traffic, Rain/Snow/Storm Lightning, 18-Part Transform,
+//  Red Alert Right Sidebar w/ Click-on-Radar Quick-Jump, 6-Nation BGM, Bilingual ZH-TW/EN).
 #include <emscripten.h>
 #include "game/hud.h"
 
@@ -96,6 +97,8 @@ EMSCRIPTEN_KEEPALIVE int web_get_music(void)   { return g_synth.musicEnabled; }
 EMSCRIPTEN_KEEPALIVE int web_get_muted(void)   { return g_synth.muted; }
 EMSCRIPTEN_KEEPALIVE int web_get_lang(void)    { return (int)g_lang; }
 EMSCRIPTEN_KEEPALIVE int web_get_map(void)     { return g_game.mission; }
+EMSCRIPTEN_KEEPALIVE int web_get_px(void)      { return (int)g_pl.x; }
+EMSCRIPTEN_KEEPALIVE int web_get_py(void)      { return (int)g_pl.y; }
 
 EMSCRIPTEN_KEEPALIVE
 void web_cmd(int cmd, int arg) {
@@ -150,9 +153,8 @@ void web_cmd(int cmd, int arg) {
     case 12: {
       int cy = arg & 0xFFFF;
       if (g_game.state == GS_TITLE) {
-        int compact = (W < 420);
-        int by = (compact ? 4 : 12) + (compact ? 48 : 62) + (compact ? 4 : 8);
-        int rowH = compact ? 20 : 23;
+        int ty, tboxH, by, rowH;
+        hud_title_menu_metrics(&ty, &tboxH, &by, &rowH);
         int hit = -1;
         for (int i = 0; i < 6; i++) {
           int oy = by + 6 + i * rowH;

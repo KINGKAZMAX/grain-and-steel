@@ -40,7 +40,7 @@ typedef struct {
   int neonMat;      // M_NEON_CYAN, M_NEON_PINK, M_NEON_AMBER, M_FURNACE, or 0
 } Building;
 
-#define MAX_BLDGS 96
+#define MAX_BLDGS 160
 static Building bldgs[MAX_BLDGS];
 static int nBldgs;
 
@@ -400,19 +400,19 @@ static void buildings_clear(void) {
 }
 
 static float bldg_scale_for(BldgStyle style) {
-  // Classic Red Alert panoramic diorama scale so entire city blocks, school campuses & villages shine in one view!
+  // True Red Alert 2 panoramic diorama scale so whole multi-block cities, campuses & villages breathe in one wide view!
   switch (style) {
-    case BSTYLE_TOWER:     return 1.16f;
-    case BSTYLE_APARTMENT: return 0.78f;
-    case BSTYLE_WAREHOUSE: return 0.76f;
-    case BSTYLE_RADAR:     return 0.78f;
-    case BSTYLE_BARN:      return 0.74f;
-    case BSTYLE_SILO:      return 0.72f;
-    case BSTYLE_SANDFORT:  return 0.80f;
-    case BSTYLE_FOUNDRY:   return 0.84f;
-    case BSTYLE_SCHOOL:    return 0.84f;
-    case BSTYLE_COTTAGE:   return 0.72f;
-    default: return 0.72f;
+    case BSTYLE_TOWER:     return 0.90f;
+    case BSTYLE_APARTMENT: return 0.62f;
+    case BSTYLE_WAREHOUSE: return 0.60f;
+    case BSTYLE_RADAR:     return 0.64f;
+    case BSTYLE_BARN:      return 0.58f;
+    case BSTYLE_SILO:      return 0.56f;
+    case BSTYLE_SANDFORT:  return 0.64f;
+    case BSTYLE_FOUNDRY:   return 0.68f;
+    case BSTYLE_SCHOOL:    return 0.66f;
+    case BSTYLE_COTTAGE:   return 0.56f;
+    default: return 0.58f;
   }
 }
 

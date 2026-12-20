@@ -157,13 +157,12 @@ static void post_finish(void) {
   jobs_parallel_for(H, post_outline_rows, NULL);
   jobs_parallel_for(H, post_apply_outline_and_extract_glow, NULL);
 #ifdef __EMSCRIPTEN__
-  if (g_quality == 0) {
+  if (g_quality <= 1) {
     blur_box_mt(gl0, gl1, 2);
     memcpy(gl0, gl1, sizeof gl0);
   } else {
     blur_box_mt(gl0, gl1, 3);
-    if (g_quality >= 2) blur_box_mt(gl1, gl0, 4);
-    else memcpy(gl0, gl1, sizeof gl0);
+    blur_box_mt(gl1, gl0, 4);
   }
 #else
   blur_box_mt(gl0, gl1, 3);
