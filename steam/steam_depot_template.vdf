@@ -1,0 +1,39 @@
+"AppBuild"
+{
+  "AppID" "REPLACE_WITH_STEAM_APP_ID"
+  "Desc" "GRAIN & STEEL - Epoch 2089 Pure-Code Voxel Mech Combat"
+  "BuildOutput" "./output"
+  "ContentRoot" "./content"
+  "SetLive" "default"
+  "Depots"
+  {
+    "REPLACE_WITH_WINDOWS_DEPOT_ID"
+    {
+      "FileMapping"
+      {
+        "LocalPath" "windows/*"
+        "DepotPath" "."
+        "recursive" "1"
+      }
+      "FileExclusion" "*.pdb"
+    }
+    "REPLACE_WITH_LINUX_DEPOT_ID"
+    {
+      "FileMapping"
+      {
+        "LocalPath" "linux/*"
+        "DepotPath" "."
+        "recursive" "1"
+      }
+    }
+    "REPLACE_WITH_MACOS_DEPOT_ID"
+    {
+      "FileMapping"
+      {
+        "LocalPath" "macos/GrainAndSteel.app/*"
+        "DepotPath" "GrainAndSteel.app"
+        "recursive" "1"
+      }
+    }
+  }
+}

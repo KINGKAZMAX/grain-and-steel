@@ -5,7 +5,7 @@
 #include "core.h"
 
 typedef struct { float c[3]; float spec, shin, emis, rim; } Mat;
-#define NMAT 112
+#define NMAT 160
 static Mat mats[NMAT];
 static inline void mat_set(int i, uint32_t hex, float spec, float shin, float emis, float rim) {
   if (i < 0 || i >= NMAT) return;

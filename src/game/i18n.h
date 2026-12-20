@@ -78,12 +78,47 @@ typedef enum {
   STR_FINAL_SCORE,
   STR_STAT_INF, STR_STAT_VEH_MECH, STR_STAT_BLDG, STR_STAT_RPG,
   STR_END_NEXT, STR_END_REDEPLOY,
+  // 6 Supersonic Aircraft Forms & Red Alert Event Toasts
+  STR_FORM_FIGHTER_0, STR_FORM_FIGHTER_1, STR_FORM_FIGHTER_2, STR_FORM_FIGHTER_3, STR_FORM_FIGHTER_4, STR_FORM_FIGHTER_5,
+  STR_TOAST_KIROV_INBOUND, STR_TOAST_KIROV_DOWN, STR_TOAST_ORE_HARVEST, STR_TOAST_AFTERBURNER, STR_TOAST_TESLA_DOWN, STR_TOAST_PRISM_DOWN,
+  // 6 New Gundam / Mobile Suit Playable Chassis (indices 6..11 in mechs)
+  STR_MECH_6, STR_MECH_6_SHORT, STR_MECH_6_DESC,
+  STR_MECH_7, STR_MECH_7_SHORT, STR_MECH_7_DESC,
+  STR_MECH_8, STR_MECH_8_SHORT, STR_MECH_8_DESC,
+  STR_MECH_9, STR_MECH_9_SHORT, STR_MECH_9_DESC,
+  STR_MECH_10, STR_MECH_10_SHORT, STR_MECH_10_DESC,
+  STR_MECH_11, STR_MECH_11_SHORT, STR_MECH_11_DESC,
+  // 6 New Aircraft Form Labels (for mechs 6..11)
+  STR_FORM_FIGHTER_6, STR_FORM_FIGHTER_7, STR_FORM_FIGHTER_8, STR_FORM_FIGHTER_9, STR_FORM_FIGHTER_10, STR_FORM_FIGHTER_11,
+  // 4th Boss
+  STR_BOSS_PSYCHO,
+  // 4 Authentic Red Alert Sidebar Category Tabs
+  STR_TAB_BUILD, STR_TAB_UNIT, STR_TAB_MECH, STR_TAB_SYS,
+  // 8 Red Alert Build-Tab Tile Labels
+  STR_BLD_TESLA, STR_BLD_PRISM, STR_BLD_SAM, STR_BLD_ORE, STR_BLD_BARR, STR_BLD_WARF, STR_BLD_HELI, STR_BLD_REPAIR,
+  // 8 Red Alert Unit-Tab Tile Labels
+  STR_UNT_APOC, STR_UNT_PRISM, STR_UNT_MLRS, STR_UNT_HELI, STR_UNT_KIROV, STR_UNT_HARV, STR_UNT_INF, STR_UNT_DRONE,
+  // New Gameplay Toasts
+  STR_TOAST_BUILD_OK, STR_TOAST_NO_FUNDS, STR_TOAST_UNIT_READY, STR_TOAST_SHIP_ENGAGE, STR_TOAST_CHRONO_PULSE, STR_TOAST_STEALTH_ALERT, STR_TOAST_PSYCHO_AWAKEN,
+  // Short In-Game Mech Selector Labels
+  STR_MECH_PREV, STR_MECH_NEXT, STR_RA_CODEX,
+  // v6.1 Real-Physics Weapons, Active Defenses, Settings & Achievements
+  STR_WPN_0, STR_WPN_1, STR_WPN_2, STR_WPN_3,
+  STR_TOAST_WPN_0, STR_TOAST_WPN_1, STR_TOAST_WPN_2, STR_TOAST_WPN_3,
+  STR_TOAST_MSL_CANCEL, STR_TOAST_FLARE, STR_TOAST_SHIELD_ON, STR_TOAST_SHIELD_OFF,
+  STR_TOAST_NO_CANCEL_LASER, STR_TOAST_ACH_UNLOCK,
+  STR_SET_TITLE, STR_SET_MASTER, STR_SET_SFX, STR_SET_BGM, STR_SET_DIFF,
+  STR_SET_SHAKE, STR_SET_FLASH, STR_SET_COLORBLIND, STR_SET_SCALE, STR_SET_FPS,
+  STR_DIFF_0, STR_DIFF_1, STR_DIFF_2,
+  STR_ACH_TITLE, STR_CREDITS_TITLE, STR_RANK_LBL,
+  // v7 Hong Kong Victoria Harbour — Pacific Rim Tribute
+  STR_OP7_MENU, STR_OP7_TITLE, STR_BOSS_KAIJU, STR_TOAST_OP7_W1, STR_TOAST_OP7_KAIJU,
   STR_COUNT
 } StrId;
 
 static const char *I18N_ZH[STR_COUNT] = {
   "麥浪鐵甲",
-  "紀元2089・六國純代碼體素像素機甲戰爭",
+  "紀元2089・紅警磁暴/光棱/基洛夫×超音速變形機甲戰",
   "全畫幅與多國程序化配樂皆由代碼即時運算",
   "六大政權爭奪跨洲糧倉與核心礦脈",
 
@@ -119,7 +154,7 @@ static const char *I18N_ZH[STR_COUNT] = {
   "晴朗", "降雨", "降雪", "雷暴",
   "天氣切換：晴朗微風", "天氣切換：細雨連綿（市民撐傘）", "天氣切換：漫天飛雪", "天氣切換：狂風雷暴（閃電轟鳴）",
   "機甲", "戰機", "坦克",
-  "變形回歸：人型戰鬥機甲形態", "機體變形：高速噴射戰機形態！", "機體變形：重裝攻城坦克形態！",
+  "變形回歸：人型戰鬥機甲形態", "機體變形：超音速飛行器形態！[空白鍵]音爆加力", "機體變形：重裝攻城坦克形態！",
   "變形", "近防", "天氣", "晝夜", "機甲", "戰區", "飛彈", "觀戰",
   "畫質：手機流暢", "畫質：標準均衡", "畫質：極致細節",
   "多國程序化配樂：開啟", "多國程序化配樂：關閉",
@@ -130,7 +165,7 @@ static const char *I18N_ZH[STR_COUNT] = {
   "AI觀戰", "繁體中文",
   "上下選擇・點擊/Enter出擊・[1-6]機甲・[L]中/EN",
   "點擊任務出擊・[1-6]機甲・[L]切換中英",
-  "WASD移動 左鍵開火 右鍵飛彈 F變形 V天氣 T晝夜 點擊雷達空降 L中英",
+  "WASD移動 左鍵開火 Q武器 Z干擾彈 X力場 E近防 F飛行 空白鍵音爆 Tab分頁",
 
   "第一波：東境麥海遭遇敵方步兵與裝甲車！",
   "第二波：敵軍主力坦克群與偵察機甲壓境！",
@@ -163,12 +198,80 @@ static const char *I18N_ZH[STR_COUNT] = {
   "最終戰功",
   "殲滅敵軍步兵", "摧毀載具 / 機甲", "夷平城市建築", "近防空爆攔截",
   "[ENTER] 下一戰役   [R] 重玩   [M] 主選單",
-  "[ENTER / R] 重新出擊   [M] 主選單"
+  "[ENTER / R] 重新出擊   [M] 主選單",
+
+  "超音機", "飛艇機", "天狗機", "烈陽機", "女武神", "強擊機",
+  "最高警報：基洛夫重型空艇已進入戰區上空！[F]變形攔截",
+  "基洛夫重型空艇凌空擊墜！戰功 +1500",
+  "採集紅警黃金礦脈！戰功 +250",
+  "超音速加力全開！音爆衝破音障！",
+  "敵軍磁暴線圈已摧毀！戰功 +400",
+  "敵軍光棱防禦塔已摧毀！戰功 +400",
+
+  /* STR_MECH_6..11 */
+  "RX-89 白星・天刃 (聯邦宇宙軍)", "白星89", "光束步槍＋三色盾牌・核心戰機",
+  "Z-07 蒼穹・脈衝 (軌道變形隊)", "脈衝Z7", "超長高能光束炮・全速三角波騎兵",
+  "F-92 自由・星翼 (星環和平軍)", "星翼92", "展開式天使光翼・高速攔截陣列",
+  "U-01 獨角・純白 (新人類計畫)", "獨角01", "精神感應赤紅骨架・光束麥格農",
+  "MS-06S 赤彗・薩克 (火星前線)", "赤彗06", "獨眼指揮官角・重型火箭筒",
+  "NU-93 浮遊・穹頂 (地球防衛圈)", "穹頂93", "非對稱浮遊炮陣列・光束屏障",
+
+  /* STR_FORM_FIGHTER_6..11 */
+  "核心機", "波騎兵", "星翼機", "感應機", "突擊艙", "浮遊機",
+
+  /* STR_BOSS_PSYCHO */
+  "終極首領：軌道魔裝 PSYCHO-ARCHON",
+
+  /* STR_TAB_BUILD..SYS */
+  "建造", "部隊", "機體", "戰術",
+
+  /* STR_BLD_TESLA..REPAIR */
+  "磁暴", "光棱", "防空", "礦廠", "兵營", "軍工", "停機", "修復",
+
+  /* STR_UNT_APOC..DRONE */
+  "天啟", "光棱", "火箭", "直昇", "基洛", "礦車", "步兵", "僚機",
+
+  /* STR_TOAST_BUILD_OK..PSYCHO_AWAKEN */
+  "建造指令已確認！生產線運轉中",
+  "資金不足！需要更多紅警黃金礦脈",
+  "部隊生產就緒！隨時聽候調遣",
+  "海軍戰艦編隊已接敵交火！",
+  "超時空傳送脈衝啟動：全軍瞬移！",
+  "偵測到敵軍隱形單位潛入！",
+  "最高警告：軌道魔裝 [PSYCHO-ARCHON] 降臨！",
+
+  /* STR_MECH_PREV, STR_MECH_NEXT, STR_RA_CODEX */
+  "上一台", "下一台", "紅警代碼",
+  /* STR_WPN_0..3 */
+  "主炮", "防空", "光束", "齊射",
+  /* STR_TOAST_WPN_0..3 */
+  "武器切換：機體專屬主炮（物理慣性繼承）",
+  "武器切換：高射速防空霰彈（可攔截來襲飛彈！）",
+  "武器切換：光速聚能雷射（無法被飛彈抵消！）",
+  "武器切換：重型拋物線齊射（可與敵方飛彈對沖抵消！）",
+  /* STR_TOAST_MSL_CANCEL .. NO_CANCEL_LASER .. ACH_UNLOCK */
+  "飛彈物理對撞！雙方空中互爆抵消 +$120",
+  "干擾箔條彈發射！成功破壞敵方飛彈雷達鎖定",
+  "反應護盾／力場展開！動能與爆炸減傷 70%",
+  "反應護盾／力場已解除",
+  "物理提示：光速雷射無法被飛彈或對射光束抵消！",
+  "成就解鎖：",
+  /* Settings / Achievements / Credits */
+  "系統與無障礙設定", "總音量", "音效音量", "配樂音量", "戰役難度",
+  "震屏強度", "閃光強度(光敏)", "色盲圖形模式", "整數像素縮放", "顯示FPS",
+  "新兵(0.75x)", "老兵(1.0x)", "指揮官(1.35x)",
+  "成就徽章與軍銜", "製作資訊", "軍銜",
+  /* v7 Hong Kong Victoria Harbour */
+  "7. 香港維港・環太平洋 [霓虹雷暴]",
+  "行動七：香港維港・環太平洋防衛戰",
+  "五級巨獸：深海利維坦 LEVIATHAN-V",
+  "警報：維港裂縫開啟！守護破碎穹頂基地與跨海大橋！",
+  "最高警報：五級怪獸 [LEVIATHAN-V] 自維港裂縫登陸！"
 };
 
 static const char *I18N_EN[STR_COUNT] = {
   "GRAIN & STEEL",
-  "EPOCH 2089 - 6-NATION PROCEDURAL VOXEL MECH WAR",
+  "EPOCH 2089 - RED ALERT TESLA/PRISM/KIROV & SUPERSONIC MECH WAR",
   "EVERY PIXEL & NATIONAL BGM COMPUTED LIVE IN CODE",
   "SIX SUPERPOWERS CLASH OVER THE TRANS-CONTINENTAL CORRIDOR",
 
@@ -204,7 +307,7 @@ static const char *I18N_EN[STR_COUNT] = {
   "CLEAR", "RAIN", "SNOW", "STORM",
   "WEATHER: CLEAR SKIES", "WEATHER: STEADY RAIN (UMBRELLAS)", "WEATHER: SNOWFALL BLIZZARD", "WEATHER: THUNDERSTORM & LIGHTNING!",
   "MECH", "JET", "TANK",
-  "TRANSFORM: BIPED MECH MODE", "TRANSFORM: HIGH-SPEED JET MODE!", "TRANSFORM: ARMORED SIEGE TANK!",
+  "TRANSFORM: BIPED MECH MODE", "TRANSFORM: SUPERSONIC AIRCRAFT! [SPACE] AFTERBURNER", "TRANSFORM: ARMORED SIEGE TANK!",
   "XFORM", "PD", "WTH", "TOD", "MECH", "MAP", "MSL", "AI",
   "QUALITY: MOBILE FAST", "QUALITY: BALANCED", "QUALITY: ULTRA",
   "NATIONAL BGM MUSIC: ON", "NATIONAL BGM MUSIC: OFF",
@@ -215,7 +318,7 @@ static const char *I18N_EN[STR_COUNT] = {
   "AI:ON", "ENGLISH",
   "[UP/DN] SELECT  [ENTER/CLICK] DEPLOY  [1-6] MECH  [L] ZH/EN",
   "TAP TO DEPLOY  |  [1-6] MECH  |  [L] ZH/EN",
-  "WASD:MOVE LMB:FIRE RMB:MSL F:XFORM V:WTH T:TOD CLICK RADAR:JUMP L:ZH/EN",
+  "WASD:MOVE Q:WPN Z:FLARE X:SHIELD E:PD F:FLY SPACE:MACH TAB:RA-BAR",
 
   "WAVE 1: ENEMY INFANTRY & APC IN EASTERN WHEAT!",
   "WAVE 2: ARMORED TANK CONVOY & SCOUT MECH INBOUND!",
@@ -248,7 +351,75 @@ static const char *I18N_EN[STR_COUNT] = {
   "FINAL SCORE",
   "INFANTRY ELIMINATED", "VEHICLES / MECHS", "BUILDINGS DEMOLISHED", "RPGS INTERCEPTED",
   "[ENTER] NEXT OPERATION   [R] REPLAY   [M] MENU",
-  "[ENTER / R] REDEPLOY     [M] MAIN MENU"
+  "[ENTER / R] REDEPLOY     [M] MAIN MENU",
+
+  "JET-07", "VTOL", "TENGU", "SOLAR", "VALK", "BOMBER",
+  "WARNING! KIROV AIRSHIP REPORTING! PRESS [F] TO INTERCEPT!",
+  "KIROV AIRSHIP SHOT DOWN! +1500 CREDITS",
+  "GOLDEN ORE HARVESTED! +250 CREDITS",
+  "AFTERBURNER OVERDRIVE! SONIC BOOM!",
+  "ENEMY TESLA COIL DESTROYED! +400",
+  "ENEMY PRISM TOWER DESTROYED! +400",
+
+  /* STR_MECH_6..11 */
+  "RX-89 WHITE STAR (SPACE FORCE)", "WHT-89", "BEAM RIFLE + TRIPLE SHIELD + CORE FIGHTER",
+  "Z-07 PULSE RIDER (ORBITAL SQUAD)", "PLS-Z7", "LONG-RANGE HIGH-ENERGY BEAM + WAVE RIDER",
+  "F-92 FREEDOM WING (PEACE FORCE)", "WING92", "DEPLOYED ANGEL WINGS + HIGH-SPEED INTERCEPT",
+  "U-01 UNICORN WHITE (NEWTYPE PROJ)", "UNC-01", "PSYCHOFRAME RED GLOW + BEAM MAGNUM",
+  "MS-06S RED COMET (MARS FRONT)", "COMET6", "COMMANDER HORN + HEAVY ROCKET BAZOOKA",
+  "NU-93 FIN FUNNEL (EARTH DEFENSE)", "NU-93", "ASYMMETRIC FUNNEL ARRAY + I-FIELD BARRIER",
+
+  /* STR_FORM_FIGHTER_6..11 */
+  "CORE", "WAVE", "WING", "NT-D", "POD", "NUJET",
+
+  /* STR_BOSS_PSYCHO */
+  "BOSS: PSYCHO-ARCHON",
+
+  /* STR_TAB_BUILD..SYS */
+  "BLD", "UNT", "MS", "SYS",
+
+  /* STR_BLD_TESLA..REPAIR */
+  "TSLA", "PRSM", "SAM", "ORE", "BARR", "FACT", "HELI", "FIX",
+
+  /* STR_UNT_APOC..DRONE */
+  "APOC", "PRSM", "MLRS", "HELI", "KIRV", "HARV", "INF", "UAV",
+
+  /* STR_TOAST_BUILD_OK..PSYCHO_AWAKEN */
+  "BUILD ORDER CONFIRMED! PRODUCTION ACTIVE",
+  "INSUFFICIENT FUNDS! HARVEST ORE REQUIRED",
+  "UNIT READY! STANDING BY FOR DEPLOYMENT",
+  "NAVAL BATTLEGROUP ENGAGING HOSTILES!",
+  "CHRONO-SPHERE PULSE ACTIVE: UNITS TELEPORTED!",
+  "STEALTH UNIT INFILTRATION DETECTED!",
+  "MAXIMUM ALERT: ORBITAL ARCHON AWAKENED!",
+
+  /* STR_MECH_PREV, STR_MECH_NEXT, STR_RA_CODEX */
+  "PREV", "NEXT", "RA CODEX",
+  /* STR_WPN_0..3 */
+  "MAIN", "FLAK", "BEAM", "SALVO",
+  /* STR_TOAST_WPN_0..3 */
+  "WEAPON: CHASSIS PRIMARY (PLATFORM VELOCITY INHERITED)",
+  "WEAPON: HIGH-RPM FLAK INTERCEPTOR (SHOOTS DOWN MISSILES!)",
+  "WEAPON: LIGHT-SPEED LASER (CANNOT BE CANCELLED BY MISSILES!)",
+  "WEAPON: BALLISTIC SALVO (CANCELS ENEMY MISSILES MID-AIR!)",
+  /* STR_TOAST_MSL_CANCEL .. NO_CANCEL_LASER .. ACH_UNLOCK */
+  "MISSILE COLLISION! MUTUAL MID-AIR INTERCEPT +$120",
+  "CHAFF / FLARES DEPLOYED! ENEMY RADAR LOCK BROKEN",
+  "REACTIVE SHIELD / I-FIELD ONLINE (-70% KINETIC DMG)",
+  "REACTIVE SHIELD / I-FIELD OFFLINE",
+  "PHYSICS NOTE: LASERS CANNOT BE CANCELLED BY MISSILES!",
+  "ACHIEVEMENT UNLOCKED: ",
+  /* Settings / Achievements / Credits */
+  "SYSTEM & ACCESSIBILITY", "MASTER VOL", "SFX VOL", "BGM VOL", "DIFFICULTY",
+  "CAM SHAKE", "FLASH LIMIT", "COLORBLIND SHAPES", "INTEGER SCALE", "SHOW FPS",
+  "RECRUIT(0.75x)", "VETERAN(1.0x)", "COMMANDER(1.35x)",
+  "ACHIEVEMENTS & RANK", "CREDITS", "RANK",
+  /* v7 Hong Kong Victoria Harbour */
+  "7. HONG KONG: VICTORIA HARBOUR [STORM]",
+  "OP 7: HONG KONG - PACIFIC RIM HARBOUR",
+  "CAT-V KAIJU: LEVIATHAN-V",
+  "ALERT: HARBOUR BREACH ACTIVE! DEFEND THE SHATTERDOME!",
+  "CODE RED: CAT-V KAIJU [LEVIATHAN-V] BREACHING VICTORIA HARBOUR!"
 };
 
 static inline const char *T(StrId id) {

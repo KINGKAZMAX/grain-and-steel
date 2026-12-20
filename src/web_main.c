@@ -23,6 +23,8 @@ void web_init(int isMobile, int audioSampleRate) {
   buildings_models_build();
   synth_init_sr(audioSampleRate > 0 ? audioSampleRate : 48000);
   game_init_title();
+  save_load_disk();
+  game_apply_settings();
   memset(&g_web_in, 0, sizeof g_web_in);
   g_web_in.mouseSX = W * 0.4f;
   g_web_in.mouseSY = H * 0.5f;
@@ -99,6 +101,8 @@ EMSCRIPTEN_KEEPALIVE int web_get_lang(void)    { return (int)g_lang; }
 EMSCRIPTEN_KEEPALIVE int web_get_map(void)     { return g_game.mission; }
 EMSCRIPTEN_KEEPALIVE int web_get_px(void)      { return (int)g_pl.x; }
 EMSCRIPTEN_KEEPALIVE int web_get_py(void)      { return (int)g_pl.y; }
+EMSCRIPTEN_KEEPALIVE int web_get_credits(void) { return g_game.credits; }
+EMSCRIPTEN_KEEPALIVE int web_get_tab(void)     { return g_game.raTab; }
 
 EMSCRIPTEN_KEEPALIVE
 void web_cmd(int cmd, int arg) {
@@ -108,10 +112,10 @@ void web_cmd(int cmd, int arg) {
       game_start_mission(arg, g_pl.ch, TOD_DAY, 0);
       break;
     case 2: {
-      int ci = ((arg % 6) + 6) % 6;
+      int ci = ((arg % PLAYABLE_CHASSIS_COUNT) + PLAYABLE_CHASSIS_COUNT) % PLAYABLE_CHASSIS_COUNT;
       player_set_chassis((ChassisType)ci);
-      game_toast_id((StrId)(STR_MECH_0_DESC + ci * 3), 2.4f);
-      synth_play(SFX_UI_CLICK, 0.6f, 0, 0.9f + ci * 0.08f);
+      game_toast_id(chassis_desc_id((ChassisType)ci), 2.4f);
+      synth_play(SFX_UI_CLICK, 0.6f, 0, 0.9f + (ci % 6) * 0.08f);
     } break;
     case 3:
       core_set_tod((TimeOfDay)((curTod + 1) % TOD_COUNT));
@@ -149,6 +153,8 @@ void web_cmd(int cmd, int arg) {
       break;
     case 11:
       game_init_title();
+  save_load_disk();
+  game_apply_settings();
       break;
     case 12: {
       int cy = arg & 0xFFFF;
@@ -156,7 +162,7 @@ void web_cmd(int cmd, int arg) {
         int ty, tboxH, by, rowH;
         hud_title_menu_metrics(&ty, &tboxH, &by, &rowH);
         int hit = -1;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
           int oy = by + 6 + i * rowH;
           if (cy >= oy - 3 && cy <= oy + rowH - 4) { hit = i; break; }
         }
@@ -166,13 +172,13 @@ void web_cmd(int cmd, int arg) {
           game_start_mission(hit, g_pl.ch, TOD_DAY, 0);
         }
       } else if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
-        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 5) ? (g_game.mission + 1) : g_game.mission;
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 6) ? (g_game.mission + 1) : g_game.mission;
         game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
       }
     } break;
     case 13:
       if (g_game.state == GS_VICTORY || g_game.state == GS_DEFEAT) {
-        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 5) ? (g_game.mission + 1) : g_game.mission;
+        int nextM = (g_game.state == GS_VICTORY && g_game.mission < 6) ? (g_game.mission + 1) : g_game.mission;
         game_start_mission(nextM, g_pl.ch, TOD_DAY, 0);
       }
       break;
@@ -181,7 +187,7 @@ void web_cmd(int cmd, int arg) {
       break;
     case 15:
       if (g_game.state == GS_TITLE) {
-        g_game.titleSel = (g_game.titleSel + (arg < 0 ? 5 : 1)) % 6;
+        g_game.titleSel = (g_game.titleSel + (arg < 0 ? 6 : 1)) % 7;
         synth_play(SFX_UI_CLICK, 0.5f, 0, 1.0f);
       }
       break;
@@ -192,7 +198,7 @@ void web_cmd(int cmd, int arg) {
       }
       break;
     case 17: {
-      int m = ((arg % 6) + 6) % 6;
+      int m = ((arg % 7) + 7) % 7;
       game_start_mission(m, g_pl.ch, TOD_DAY, 0);
     } break;
     case 18:
@@ -209,8 +215,35 @@ void web_cmd(int cmd, int arg) {
       synth_play(SFX_UI_CLICK, 0.55f, 0, 1.15f);
       break;
     case 20:
-      // Toggle 18-part Mech Transformation (Biped <-> Jet Fighter / Siege Tank)!
+      // Toggle 18-part Mech Transformation (Biped <-> Supersonic Aircraft)!
       if (g_game.state == GS_PLAYING) player_toggle_transform();
+      break;
+    case 21:
+      // Switch Red Alert 4-Tab Sidebar (0=BUILD, 1=UNIT, 2=MECH, 3=SYS)!
+      g_game.raTab = ((arg % 4) + 4) % 4;
+      synth_play(SFX_UI_CLICK, 0.5f, 0, 1.05f + g_game.raTab * 0.08f);
+      break;
+    case 22: // Cycle 4 Weapons (Q / Wheel)
+      if (g_game.state == GS_PLAYING) player_cycle_weapon(arg < 0 ? -1 : 1);
+      break;
+    case 23: // Trigger Chaff / Flare Decoys (Z)
+      if (g_game.state == GS_PLAYING) player_trigger_flares();
+      break;
+    case 24: // Toggle Reactive Shield / I-Field Dome (X)
+      if (g_game.state == GS_PLAYING) player_toggle_shield();
+      break;
+    case 25: // Quick-Build Arc/Tesla Coil (N)
+      if (g_game.state == GS_PLAYING) ra_try_build(0);
+      break;
+    case 26: // Quick-Deploy Behemoth/Apocalypse Tank (J)
+      if (g_game.state == GS_PLAYING) ra_try_deploy(0);
+      break;
+    case 27: // Quick-Deploy Recon UAV (K)
+      if (g_game.state == GS_PLAYING) ra_try_deploy(7);
+      break;
+    case 28: // Cycle all 9 BGM themes (G)
+      synth_set_bgm_theme((BgmTheme)((g_synth.bgmTheme + 1) % BGM_COUNT));
+      synth_play(SFX_UI_CLICK, 0.5f, 0.0f, 1.3f);
       break;
     default: break;
   }

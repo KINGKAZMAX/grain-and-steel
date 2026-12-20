@@ -30,8 +30,24 @@ enum {
   M_SANDSTONE, M_SANDSTONED, M_SNOW_ROOF, M_SNOW_PINE, M_PALM_LEAF,
   // Living World: School, Village Cottages, Civilians, Umbrellas & Traffic Vehicles
   M_STUCCO, M_TILE_ROOF, M_SCHOOL_BUS, M_CIV_STUDENT, M_CIV_JACKET, M_CIV_FARMER,
-  M_UMBRELLA_R, M_UMBRELLA_B, M_HEADLIGHT, M_TAILLIGHT, M_CLOCK_FACE, M_TRUCK_BOX, M_HAIR
+  M_UMBRELLA_R, M_UMBRELLA_B, M_HEADLIGHT, M_TAILLIGHT, M_CLOCK_FACE, M_TRUCK_BOX, M_HAIR,
+  // Red Alert Classics: Tesla, Prism, Ore Fields & Kirov Airship
+  M_TESLA_ARC, M_PRISM_CRYSTAL, M_ORE_GOLD, M_ORE_RUBY, M_KIROV_RED, M_KIROV_GOLD,
+  M_KV_BLIMP,
+  // Gundam / Mobile Suit Archetypes
+  M_MS_WHITE, M_MS_BLUE, M_MS_YELLOW, M_MS_PSYCHO, M_MS_ZEON_RED, M_MS_ZEON_PINK,
+  M_MS_BLACK, M_MS_GOLD_FIN, M_MS_BEAM_PINK, M_MS_BEAM_GREEN, M_MS_TITAN,
+  // Modern Military & Red Alert Advanced Structures/Units
+  M_NAVY_GRAY, M_NAVY_DARK, M_STEALTH, M_OLIVE_DRAB, M_KHAKI, M_HARV_GOLD,
+  M_SAM_WHITE, M_CHRONO_BLUE, M_RADAR_GREEN, M_SANDBAG, M_HELIPAD_YEL,
+  // v7 Hong Kong Victoria Harbour & Pacific Rim Tribute
+  M_HK_NEON_RED, M_HK_NEON_JADE, M_HK_NEON_BLUE, M_HK_NEON_GOLD, M_HK_NEON_MAG,
+  M_HK_GLASS_DARK, M_HK_STEEL_BLUE, M_BAMBOO,
+  M_KAIJU_SKIN, M_KAIJU_BIO, M_CONTAINER_RED, M_CONTAINER_ORG,
+  M_JAEGER_PLASMA, M_JAEGER_VISOR,
+  M_COUNT
 };
+_Static_assert(M_COUNT <= NMAT, "Material palette exceeds NMAT");
 
 static void mats_init(void) {
   // Vanguard-07
@@ -161,6 +177,57 @@ static void mats_init(void) {
   mat_set(M_CLOCK_FACE,  0xf8f4e2, 0.15f, 12, 0.25f, 0.10f);
   mat_set(M_TRUCK_BOX,   0xd6dee6, 0.35f, 22, 0.0f, 0.35f);
   mat_set(M_HAIR,        0x261e18, 0.12f, 12, 0.0f, 0.20f);
+
+  // Red Alert Classics
+  mat_set(M_TESLA_ARC,     0x90f8ff, 0.00f,  1, 2.8f, 0.00f);
+  mat_set(M_PRISM_CRYSTAL, 0xfff8cc, 0.25f, 24, 2.9f, 0.00f);
+  mat_set(M_ORE_GOLD,      0xffcc22, 0.95f, 44, 0.85f, 0.35f);
+  mat_set(M_ORE_RUBY,      0xff3868, 0.95f, 44, 0.95f, 0.35f);
+  mat_set(M_KIROV_RED,     0xb8221e, 0.45f, 26, 0.0f, 0.45f);
+  mat_set(M_KIROV_GOLD,    0xf0ba32, 0.80f, 36, 0.0f, 0.35f);
+  mat_set(M_KV_BLIMP,      0x5e768e, 0.18f, 14, 0.0f, 0.45f);
+
+  // Gundam / Mobile Suit Archetypes
+  mat_set(M_MS_WHITE,      0xf4f7fa, 0.45f, 30, 0.00f, 0.45f);
+  mat_set(M_MS_BLUE,       0x1e4ea8, 0.50f, 32, 0.00f, 0.65f);
+  mat_set(M_MS_YELLOW,     0xf2c22e, 0.55f, 30, 0.00f, 0.40f);
+  mat_set(M_MS_PSYCHO,     0xff2c6a, 0.20f, 16, 2.70f, 0.00f);
+  mat_set(M_MS_ZEON_RED,   0xb0303a, 0.45f, 28, 0.00f, 0.55f);
+  mat_set(M_MS_ZEON_PINK,  0xd9686e, 0.40f, 26, 0.00f, 0.50f);
+  mat_set(M_MS_BLACK,      0x1c1f28, 0.60f, 38, 0.00f, 0.70f);
+  mat_set(M_MS_GOLD_FIN,   0xf5cc48, 0.92f, 44, 0.35f, 0.40f);
+  mat_set(M_MS_BEAM_PINK,  0xff52b8, 0.00f,  1, 2.90f, 0.00f);
+  mat_set(M_MS_BEAM_GREEN, 0x4cffb0, 0.00f,  1, 2.80f, 0.00f);
+  mat_set(M_MS_TITAN,      0x3b4860, 0.55f, 34, 0.00f, 0.55f);
+
+  // Modern Military & Red Alert Advanced Structures/Units
+  mat_set(M_NAVY_GRAY,     0x6a7682, 0.38f, 22, 0.00f, 0.35f);
+  mat_set(M_NAVY_DARK,     0x3a434d, 0.30f, 18, 0.00f, 0.28f);
+  mat_set(M_STEALTH,       0x20242c, 0.22f, 20, 0.00f, 0.40f);
+  mat_set(M_OLIVE_DRAB,    0x56623e, 0.20f, 14, 0.00f, 0.32f);
+  mat_set(M_KHAKI,         0xbca97c, 0.14f, 10, 0.00f, 0.25f);
+  mat_set(M_HARV_GOLD,     0xe6a820, 0.65f, 34, 0.10f, 0.38f);
+  mat_set(M_SAM_WHITE,     0xe6eaee, 0.40f, 26, 0.00f, 0.35f);
+  mat_set(M_CHRONO_BLUE,   0x4ce0ff, 0.25f, 20, 2.85f, 0.00f);
+  mat_set(M_RADAR_GREEN,   0x38ff8c, 0.00f,  1, 2.30f, 0.00f);
+  mat_set(M_SANDBAG,       0xa6946c, 0.05f,  6, 0.00f, 0.20f);
+  mat_set(M_HELIPAD_YEL,   0xf4c830, 0.20f, 12, 0.25f, 0.15f);
+
+  // v7 Hong Kong Neon, Victoria Harbour Architecture, Bamboo Scaffolding & Pacific Rim Kaiju/Jaeger
+  mat_set(M_HK_NEON_RED,   0xf02444, 0.05f,  6, 1.05f, 0.00f);
+  mat_set(M_HK_NEON_JADE,  0x1de890, 0.05f,  6, 1.00f, 0.00f);
+  mat_set(M_HK_NEON_BLUE,  0x24b8f8, 0.05f,  6, 1.05f, 0.00f);
+  mat_set(M_HK_NEON_GOLD,  0xf4be26, 0.05f,  6, 0.95f, 0.00f);
+  mat_set(M_HK_NEON_MAG,   0xdc30ec, 0.05f,  6, 1.05f, 0.00f);
+  mat_set(M_HK_GLASS_DARK, 0x162230, 0.92f, 52, 0.04f, 0.78f);
+  mat_set(M_HK_STEEL_BLUE, 0x7cb4d4, 0.80f, 44, 0.36f, 0.64f);
+  mat_set(M_BAMBOO,        0xa68e50, 0.08f,  8, 0.00f, 0.22f);
+  mat_set(M_KAIJU_SKIN,    0x162630, 0.42f, 28, 0.00f, 0.48f);
+  mat_set(M_KAIJU_BIO,     0x20e6f8, 0.15f, 12, 1.45f, 0.00f);
+  mat_set(M_CONTAINER_RED, 0xb83028, 0.25f, 16, 0.00f, 0.30f);
+  mat_set(M_CONTAINER_ORG, 0xd86c22, 0.25f, 16, 0.00f, 0.30f);
+  mat_set(M_JAEGER_PLASMA, 0xff9a28, 0.00f,  1, 2.95f, 0.00f);
+  mat_set(M_JAEGER_VISOR,  0xffe668, 0.15f, 16, 2.25f, 0.00f);
 }
 
 // Adjust city/school/cottage windows, streetlights & car headlights from live nightFactor (covers Night, Dusk, Rain & Storm!)
@@ -176,6 +243,9 @@ static void mats_update_tod(void) {
     mats[M_HEADLIGHT].emis   = 0.25f;
     mats[M_TAILLIGHT].emis   = 0.35f;
     mats[M_CLOCK_FACE].emis  = 0.15f;
+    mats[M_HK_NEON_RED].emis  = 0.55f; mats[M_HK_NEON_JADE].emis = 0.50f;
+    mats[M_HK_NEON_BLUE].emis = 0.55f; mats[M_HK_NEON_GOLD].emis = 0.48f; mats[M_HK_NEON_MAG].emis = 0.55f;
+    mats[M_KAIJU_BIO].emis    = 1.10f;
   } else if (nf < 0.75f) {
     mats[M_BGLASS_LIT].emis  = 0.78f;
     mats[M_BGLASS_WARM].emis = 1.32f;
@@ -186,6 +256,9 @@ static void mats_update_tod(void) {
     mats[M_HEADLIGHT].emis   = 1.95f;
     mats[M_TAILLIGHT].emis   = 1.65f;
     mats[M_CLOCK_FACE].emis  = 0.85f;
+    mats[M_HK_NEON_RED].emis  = 0.95f; mats[M_HK_NEON_JADE].emis = 0.92f;
+    mats[M_HK_NEON_BLUE].emis = 0.95f; mats[M_HK_NEON_GOLD].emis = 0.88f; mats[M_HK_NEON_MAG].emis = 0.95f;
+    mats[M_KAIJU_BIO].emis    = 1.32f;
   } else {
     mats[M_BGLASS_LIT].emis  = 1.35f;
     mats[M_BGLASS_WARM].emis = 1.80f;
@@ -196,6 +269,9 @@ static void mats_update_tod(void) {
     mats[M_HEADLIGHT].emis   = 2.65f;
     mats[M_TAILLIGHT].emis   = 2.15f;
     mats[M_CLOCK_FACE].emis  = 1.35f;
+    mats[M_HK_NEON_RED].emis  = 1.28f; mats[M_HK_NEON_JADE].emis = 1.22f;
+    mats[M_HK_NEON_BLUE].emis = 1.26f; mats[M_HK_NEON_GOLD].emis = 1.18f; mats[M_HK_NEON_MAG].emis = 1.28f;
+    mats[M_KAIJU_BIO].emis    = 1.55f;
   }
 }
 

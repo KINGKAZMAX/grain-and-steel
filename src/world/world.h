@@ -26,7 +26,8 @@ typedef enum {
   MAP_OASIS    = 3, // Op 4: Sunsea Coalition — Golden Desert Dunes, Oasis Lake & Sandstone Bastions
   MAP_FOUNDRY  = 4, // Op 5: Red Foundry Republic — Winter Snow Steppe, Frosted Wheat & Steel Mills
   MAP_GRAND    = 5, // Op 6: Starfield Grand Corridor — Seamless City + School Campus + Countryside Village!
-  MAP_COUNT    = 6
+  MAP_HONGKONG = 6, // Op 7: Hong Kong Victoria Harbour — Pacific Rim Neon Monsoon, Shatterdome & Kaiju Breach!
+  MAP_COUNT    = 7
 } MapId;
 
 static MapId curMap = MAP_GRAND;
@@ -75,7 +76,47 @@ static inline float harvest_creek_x(float y) {
   return 4960.0f + 260.0f * sinf(y * 0.0015f + 0.3f) - (y - 2800.0f) * 0.22f;
 }
 
+// Gently curved Victoria Harbour shoreline Y bounds for MAP_HONGKONG
+static inline void hk_harbour_bounds(float x, float *yNorth, float *ySouth) {
+  float waveN = 68.0f * sinf(x * 0.0014f + 0.4f) + 26.0f * sinf(x * 0.0038f);
+  float waveS = 74.0f * sinf(x * 0.0012f - 0.5f) + 28.0f * cosf(x * 0.0032f);
+  *yNorth = 2280.0f + waveN;
+  *ySouth = 3920.0f + waveS;
+}
+
 static inline int world_gtype(float x, float y) {
+  if (curMap == MAP_HONGKONG) {
+    // HONG KONG — VICTORIA HARBOUR & PACIFIC RIM MONSOON BATTLEFIELD (8192x6144):
+    // North (y < yN): Kowloon / Mong Kok Neon Canyon + Kai Tak Container Terminal + Shatterdome Jaeger Hangar!
+    // Center (yN..yS): Deep Storm-Tossed Victoria Harbour w/ Glowing Pacific Breach at (4096, 3090) & 3 Crossings!
+    // South (y > yS): Central Waterfront Skyscrapers (Bank of China) + Causeway Bay + Victoria Peak Ridge!
+    float yN, yS;
+    hk_harbour_bounds(x, &yN, &yS);
+    int onBridgeC = fabsf(x - 4096.0f) < 46.0f; // Grand Cross-Harbour Cable-Stayed / Tsing Ma Bridge!
+    int onBridgeW = fabsf(x - 2120.0f) < 34.0f; // West Harbour Pier Causeway
+    int onBridgeE = fabsf(x - 6180.0f) < 34.0f; // East Breakwater Causeway
+
+    if (y > yN && y < yS) {
+      if (onBridgeC || onBridgeW || onBridgeE) return T_BRIDGE;
+      return T_WATER;
+    }
+    // Cross-Harbour Arterial Avenues & Waterfront Promenades
+    int onV = onBridgeC || onBridgeW || onBridgeE || fabsf(x - 3180.0f) < 30.0f || fabsf(x - 5120.0f) < 30.0f;
+    int onHN = fabsf(y - 980.0f) < 30.0f || fabsf(y - 1580.0f) < 32.0f || fabsf(y - 2160.0f) < 30.0f;
+    int onHS = fabsf(y - 4340.0f) < 32.0f || fabsf(y - 5040.0f) < 30.0f;
+    if (onV || (y <= yN && onHN) || (y >= yS && onHS)) return T_ASPHALT;
+
+    // Shatterdome Jaeger Hangar & Kai Tak Container Terminal Concrete Apron (North Shore!)
+    if (y <= yN && y > 1620.0f && x > 2680.0f && x < 5560.0f) return T_PLAZA;
+    // Victoria Peak lush emerald mountain ridge in SW Hong Kong Island!
+    if (y > 4720.0f && x < 2360.0f) return T_PARK_GRASS;
+    // East Kowloon Hills green border
+    if (y < 760.0f && (x < 1640.0f || x > 6540.0f)) return T_PARK_GRASS;
+    // Central Harbourfront Promenade & Kowloon Seawall
+    if ((y > yN - 96.0f && y <= yN) || (y >= yS && y < yS + 140.0f)) return T_SIDEWALK;
+    // Dense concrete urban blocks everywhere else on Kowloon & Hong Kong Island
+    return ((((int)x / 180 + (int)y / 180) & 1) == 0) ? T_PLAZA : T_SIDEWALK;
+  }
   if (curMap == MAP_GRAND) {
     // MASSIVE 8192x6144 6-DISTRICT CONTINENTAL GRAND CORRIDOR:
     // NW: Industrial Docks & Canal | NE: Downtown Metropolis + Central Park | Center-West: Grand University Campus (2 Tracks!)
@@ -111,6 +152,10 @@ static inline int world_gtype(float x, float y) {
     if (fabsf(y - 4180.0f - 36.0f * sinf(x * 0.0028f)) < 15.0f && x < 4900.0f) return T_ROAD;
 
     // GRAND UNIVERSITY & SCHOOL CAMPUS (Center-West: x=1730..3620, y=2230..3510)
+    // Grounded Red Alert Allied Command Base Concrete Apron Pads (framing School & Crossroads cleanly!)
+    if ((x > 3115.0f && x < 3628.0f && y > 3205.0f && y < 3505.0f) ||
+        (x > 3732.0f && x < 3808.0f && y > 3245.0f && y < 3500.0f) ||
+        (x > 3180.0f && x < 3278.0f && y > 3620.0f && y < 3710.0f)) return T_PLAZA;
     if (x > 1730.0f && x < 3620.0f && y > 2230.0f && y < 3510.0f) {
       // Olympic Red Clay Running Track + Chalk-Lined Soccer Pitch (x=2980, y=2920)
       float tx = (x - 2980.0f) / 230.0f, ty = (y - 2920.0f) / 145.0f;
@@ -172,6 +217,7 @@ static inline int world_gtype(float x, float y) {
     if (cd < 46.0f + 7.0f * sinf(y * 0.015f)) return T_WATER;
     if (cd < 74.0f && fabsf(vv) >= 12.0f && !onTrack) return T_VERGE;
     if (sx > 920.0f && sx < 1420.0f && sy > 1020.0f && sy < 1260.0f && fabsf(vv) > 14.0f) return T_DIRT_PAD;
+    if (x > 3300.0f && x < 3580.0f && y > 3290.0f && y < 3480.0f) return T_PLAZA; // Allied forward base apron!
     if (onTrack) return T_ROAD;
     float e = (vnoise(u * 0.11f, 3.3f) - 0.5f) * 5.0f;
     if (fabsf(vv) < 13.0f) return T_ROAD;
@@ -939,7 +985,37 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
         float flow = vnoise(x / 14.0f - t * 0.9f, y / 10.0f + t * 0.4f);
         float wave = 0.5f + 0.5f * sinf((x * 0.16f + y * 0.24f) - t * 3.4f + flow * 4.0f);
         float blend = clampf(0.30f + 0.45f * wave + rip * 0.35f, 0.0f, 1.0f);
-        for (int q = 0; q < 3; q++) c[q] = lerpf(C_WATER1[q], C_WATER2[q], blend);
+        if (curMap == MAP_HONGKONG) {
+          // Deep stormy obsidian-teal Victoria Harbour water!
+          float hkW1[3] = {0.015f, 0.065f, 0.11f}, hkW2[3] = {0.03f, 0.14f, 0.20f};
+          for (int q = 0; q < 3; q++) c[q] = lerpf(hkW1[q], hkW2[q], blend);
+          // Shoreline breaking white seafoam + fine neon city reflection ripples near seawalls!
+          float yN, yS; hk_harbour_bounds(x, &yN, &yS);
+          float dShore = minf(fabsf(y - yN), fabsf(y - yS));
+          if (dShore < 20.0f) {
+            float sh = sstep(20.0f, 3.0f, dShore) * (0.55f + 0.45f * sinf(x * 0.16f + t * 5.2f + flow * 3.0f));
+            concFoam = maxf(concFoam, sh * 0.85f);
+          }
+          if (dShore < 150.0f && nightFactor > 0.3f) {
+            float band = vnoise(x / 18.0f, 1.3f) * 5.0f;
+            int bi = ((int)floorf(band)) & 3;
+            static const float wr[4][3] = {{0.08f,0.92f,0.62f},{0.95f,0.20f,0.45f},{0.18f,0.75f,1.0f},{1.0f,0.76f,0.20f}};
+            float streak = sstep(0.58f, 0.90f, sinf(y * 0.45f + flow * 5.0f - t * 3.8f)) * sstep(150.0f, 18.0f, dShore);
+            float rk = streak * nightFactor * 0.28f;
+            c[0] += wr[bi][0] * rk; c[1] += wr[bi][1] * rk; c[2] += wr[bi][2] * rk;
+          }
+          // Narrow blazing Pacific Rim Oceanic Breach Fissure at (4096, 3090)!
+          float bdx = (x - 4096.0f) / 145.0f, bdy = (y - 3090.0f) / 48.0f;
+          float bcrack = fabsf(bdy + 0.20f * sinf(bdx * 5.5f)) + maxf(0.0f, fabsf(bdx) - 1.0f) * 2.5f;
+          if (bcrack < 0.68f) {
+            float pulse = 0.72f + 0.28f * sinf(t * 4.6f + bdx * 3.0f);
+            float gGlow = sstep(0.68f, 0.05f, bcrack) * pulse;
+            c[0] += 0.14f * gGlow; c[1] += 1.55f * gGlow; c[2] += 1.95f * gGlow;
+            e = maxf(e, gGlow * 1.25f);
+          }
+        } else {
+          for (int q = 0; q < 3; q++) c[q] = lerpf(C_WATER1[q], C_WATER2[q], blend);
+        }
         // Thin crisp foam crests + subtle wave glints (never solid white wash)
         float slope = sqrtf(rxp * rxp + ryp * ryp);
         float waveFoam = sstep(0.24f, 0.52f, slope * 1.4f + maxf(0.0f, rip - 0.18f));
@@ -953,7 +1029,7 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
           c[q] = c[q] * (sunCol[q] * sv * SUN.z * 0.98f + skyCol[q] * 1.05f + dl[q] * 1.15f) + specW;
         }
         zb[sy][sx] = d; fb[sy][sx][0] = c[0]; fb[sy][sx][1] = c[1]; fb[sy][sx][2] = c[2];
-        em[sy][sx] = 0.0f; ob[sy][sx] = cls;
+        em[sy][sx] = e; ob[sy][sx] = cls;
         continue;
       }
 
@@ -1016,6 +1092,29 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
                 if (hy < 1.1f) markY = 1;
                 if (fabsf(hy - 15.0f) < 1.0f && ((int)x & 31) < 14) markW = 1;
                 if (vx >= 38.0f && vx < 52.0f && (((int)y) & 7) < 4) markW = 1;
+              }
+            }
+          } else if (curMap == MAP_HONGKONG) {
+            float vx = minf(minf(fabsf(x - 2120.0f), fabsf(x - 3180.0f)),
+                            minf(fabsf(x - 4096.0f), minf(fabsf(x - 5120.0f), fabsf(x - 6180.0f))));
+            float hy = minf(minf(fabsf(y - 980.0f), fabsf(y - 1580.0f)),
+                            minf(fabsf(y - 2160.0f), minf(fabsf(y - 4340.0f), fabsf(y - 5040.0f))));
+            if (isBridge) {
+              if (fabsf(x - 4096.0f) < 46.0f) {
+                if (fabsf(fabsf(x - 4096.0f) - 43.0f) < 2.2f) for (int q = 0; q < 3; q++) c[q] = C_LINEY[q];
+                if (fabsf(x - 4096.0f) < 1.6f) markY = 1;
+                if (fabsf(fabsf(x - 4096.0f) - 21.0f) < 1.1f && ((int)y & 31) < 15) markW = 1;
+              } else if (vx < 1.5f) markY = 1;
+            } else if (!(vx < 36.0f && hy < 34.0f)) {
+              if (vx < 34.0f) {
+                if (vx < 1.2f) markY = 1;
+                if (fabsf(vx - 15.0f) < 1.0f && ((int)y & 31) < 14) markW = 1;
+                if (hy >= 34.0f && hy < 48.0f && (((int)x) & 7) < 4) markW = 1;
+              }
+              if (hy < 32.0f) {
+                if (hy < 1.2f) markY = 1;
+                if (fabsf(hy - 14.0f) < 1.0f && ((int)x & 31) < 14) markW = 1;
+                if (vx >= 36.0f && vx < 50.0f && (((int)y) & 7) < 4) markW = 1;
               }
             }
           } else if (curMap == MAP_OASIS || curMap == MAP_FOUNDRY) {
@@ -1128,10 +1227,23 @@ static void draw_ground_rows(int y0, int y1, int wid, void *ctx) {
       float li = sv * SUN.z * open;
       float wetSheen = 0.0f;
       if (wetFactor > 0.05f && (ty == T_ASPHALT || ty == T_BRIDGE || ty == T_PLAZA || ty == T_SIDEWALK || ty == T_TRACK)) {
-        // Darkened slick wet road surface + shimmering sky/puddle reflection!
-        float puddle = sstep(0.45f, 0.78f, n2) * wetFactor;
-        for (int q = 0; q < 3; q++) c[q] *= (1.0f - 0.30f * wetFactor);
-        wetSheen = puddle * (0.28f + 0.18f * sinf(t * 7.0f + n1 * 18.0f));
+        // Darkened slick wet road surface + refined puddle reflections!
+        float puddle = sstep(0.48f, 0.80f, n2) * wetFactor;
+        float dkMul = (curMap == MAP_HONGKONG && nightFactor > 0.3f) ? 0.56f : 0.70f;
+        for (int q = 0; q < 3; q++) c[q] *= lerpf(1.0f, dkMul, wetFactor);
+        wetSheen = puddle * ((curMap == MAP_HONGKONG) ? 0.18f : 0.26f) * (0.75f + 0.25f * sinf(t * 7.0f + n1 * 18.0f));
+        if (curMap == MAP_HONGKONG && nightFactor > 0.30f && puddle > 0.25f) {
+          // Ultra-fine rain-streaked HK neon puddle glint (NO blotchy camo wash, NO ground bloom!)
+          int bi = ((int)floorf(vnoise(x / 18.0f, y / 18.0f) * 4.0f)) & 3;
+          static const float hkRef[4][3] = {
+            {0.08f, 0.85f, 0.56f}, {0.92f, 0.18f, 0.44f},
+            {0.12f, 0.68f, 0.98f}, {0.98f, 0.72f, 0.18f}
+          };
+          float dither = (stip(sx, sy) < 0.5f) ? 1.0f : 0.35f;
+          float streak = sstep(0.55f, 0.92f, sinf(y * 0.55f + n1 * 8.0f - t * 2.5f));
+          float rk = puddle * streak * dither * nightFactor * 0.16f;
+          c[0] += hkRef[bi][0] * rk; c[1] += hkRef[bi][1] * rk; c[2] += hkRef[bi][2] * rk;
+        }
       }
       for (int q = 0; q < 3; q++) {
         c[q] = c[q] * (sunCol[q] * li + skyCol[q] * (0.35f + 0.65f * open) + dl[q] * (1.0f + wetSheen * 1.4f))

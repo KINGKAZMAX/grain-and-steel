@@ -9,12 +9,13 @@
 enum {
   P_CHAFF = 0, P_DUST, P_SMOKE, P_FIRE, P_SPARK, P_BLOOD, P_MIST,
   P_DEBRIS, P_SHELL, P_EMBER, P_STRAW, P_HAT, P_STEAM, P_FLASH,
-  P_WATER_SPRAY, P_RAIL_BEAM
+  P_WATER_SPRAY, P_RAIL_BEAM,
+  P_CONTRAIL, P_TESLA_ARC, P_PRISM_BEAM, P_SONIC_RING
 };
 
 typedef struct {
   uint8_t type, alive, flag;
-  V3 p, v, p2; // p2 used by P_RAIL_BEAM end point
+  V3 p, v, p2; // p2 used by P_RAIL_BEAM, P_TESLA_ARC, P_PRISM_BEAM end point
   float age, life, size, seed;
   float c[3];
 } Part;
@@ -97,25 +98,57 @@ static void fire_tracer(int kind, int fromPlayer, V3 from, V3 dir, float speed, 
   }
 }
 
-enum { RK_RPG = 0, RK_HOMING, RK_MORTAR, RK_ENEMY_MISSILE };
+enum { RK_RPG = 0, RK_HOMING, RK_MORTAR, RK_ENEMY_MISSILE, RK_FLARE };
 typedef struct {
   int alive, kind, fromPlayer;
   int targetType, targetIdx; // optional homing lock (-1 = ground point)
-  V3 p, v, to;
+  int chaffBroken;           // 1 = missile radar lock broken by chaff/flare decoys!
+  V3 p, prevP, v, to;
   float age, life, damage, splashRad;
 } Rocket;
-#define MAXRK 40
+#define MAXRK 64
 static Rocket rockets[MAXRK];
 
 static void fire_rocket(int kind, int fromPlayer, V3 from, V3 to, V3 v0, float life, float damage, float splashRad, int tType, int tIdx) {
   for (int i = 0; i < MAXRK; i++) if (!rockets[i].alive) {
     Rocket *r = &rockets[i];
+    memset(r, 0, sizeof *r);
     r->alive = 1; r->kind = kind; r->fromPlayer = fromPlayer;
-    r->p = from; r->to = to; r->v = v0; r->age = 0; r->life = life;
+    r->p = from; r->prevP = from; r->to = to; r->v = v0; r->age = 0; r->life = life;
     r->damage = damage; r->splashRad = splashRad;
     r->targetType = tType; r->targetIdx = tIdx;
     return;
   }
+}
+
+// Exact 3D segment-segment closest squared distance (for zero-tunneling missile-vs-missile physical interception!)
+static inline float seg_seg_dist2(V3 p1, V3 q1, V3 p2, V3 q2, V3 *outMid) {
+  V3 d1 = vsub(q1, p1), d2 = vsub(q2, p2), r = vsub(p1, p2);
+  float a = vdot(d1, d1), e = vdot(d2, d2), f = vdot(d2, r);
+  float s = 0.0f, t = 0.0f;
+  if (a <= 1e-6f && e <= 1e-6f) {
+    if (outMid) *outMid = vmul(vadd(p1, p2), 0.5f);
+    return vdot(r, r);
+  }
+  if (a <= 1e-6f) {
+    s = 0.0f; t = clampf(f / e, 0.0f, 1.0f);
+  } else {
+    float c = vdot(d1, r);
+    if (e <= 1e-6f) {
+      t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f);
+    } else {
+      float b = vdot(d1, d2);
+      float denom = a * e - b * b;
+      s = (denom != 0.0f) ? clampf((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
+      t = (b * s + f) / e;
+      if (t < 0.0f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+      else if (t > 1.0f) { t = 1.0f; s = clampf((b - c) / a, 0.0f, 1.0f); }
+    }
+  }
+  V3 c1 = vadd(p1, vmul(d1, s));
+  V3 c2 = vadd(p2, vmul(d2, t));
+  if (outMid) *outMid = vmul(vadd(c1, c2), 0.5f);
+  return vlen2(vsub(c1, c2));
 }
 
 static void fx_clear_all(void) {
@@ -268,6 +301,76 @@ static void fx_rail_beam(V3 a, V3 b, uint32_t hex) {
   for (int i = 1; i < steps; i++) {
     V3 pt = vlerp(a, b, i / (float)steps);
     fx_smoke(pt, v3(frands() * 12, frands() * 12, 10 + frand() * 14), 0.55f + frand() * 0.4f, 2.5f + frand() * 1.8f, 0xc8d8e8);
+  }
+}
+
+static void fx_contrail(V3 p, V3 v) {
+  Part *q = spawn_part(P_CONTRAIL, p, v, 0.42f, 1.6f);
+  pcol(q, 0xeaf7ff);
+}
+
+static void fx_tesla_arc(V3 a, V3 b) {
+  Part *q = spawn_part(P_TESLA_ARC, a, v3(0, 0, 0), 0.28f, 2.0f);
+  q->p2 = b;
+  pcol(q, 0x55e8ff);
+  add_flash(a, 0.65f, 2.4f, 3.6f, 52.0f, 0.18f);
+  add_flash(b, 0.85f, 2.8f, 4.0f, 76.0f, 0.24f);
+  V3 dir = vnorm(vsub(b, a));
+  for (int i = 0; i < 4; i++) {
+    Part *sp = spawn_part(P_SPARK, a, vadd(vmul(dir, 30.0f + frand() * 55.0f),
+                                          v3(frands() * 48.0f, frands() * 48.0f, frands() * 38.0f + 15.0f)),
+                          0.14f + frand() * 0.16f, 1.0f);
+    pcol(sp, frand() < 0.5f ? 0xd8fbff : 0x4ad8ff);
+  }
+  for (int i = 0; i < 7; i++) {
+    Part *sp = spawn_part(P_SPARK, b, vadd(vmul(dir, -35.0f * frand()),
+                                          v3(frands() * 72.0f, frands() * 72.0f, frand() * 68.0f + 22.0f)),
+                          0.16f + frand() * 0.24f, 1.0f);
+    pcol(sp, frand() < 0.5f ? 0xffffff : 0x40e4ff);
+  }
+}
+
+static void fx_prism_beam(V3 a, V3 b) {
+  Part *q = spawn_part(P_PRISM_BEAM, a, v3(0, 0, 0), 0.34f, 2.6f);
+  q->p2 = b;
+  pcol(q, 0xfff3b0);
+  add_flash(a, 2.4f, 2.6f, 3.2f, 58.0f, 0.20f);
+  add_flash(b, 3.8f, 3.4f, 2.0f, 96.0f, 0.28f);
+  // 3 mini-split refraction scatter sparks at target
+  for (int i = 0; i < 3; i++) {
+    float ang = frand() * TAU;
+    float spd = 85.0f + frand() * 65.0f;
+    Part *sp = spawn_part(P_SPARK, b, v3(cosf(ang) * spd, sinf(ang) * spd, 28.0f + frand() * 52.0f),
+                          0.22f + frand() * 0.16f, 1.0f);
+    pcol(sp, i == 0 ? 0xffffff : (i == 1 ? 0xffe066 : 0x7ff6ff));
+  }
+}
+
+static void fx_sonic_ring(V3 p, V3 dir) {
+  Part *q = spawn_part(P_SONIC_RING, p, vnorm(dir), 0.36f, 3.0f);
+  pcol(q, 0xf2fbff);
+}
+
+static void fx_bolt_seg(V3 a, V3 b, float fade, int mainBolt) {
+  int ax, ay, bx, by; float ad, bd;
+  proj(a.x, a.y, a.z, &ax, &ay, &ad);
+  proj(b.x, b.y, b.z, &bx, &by, &bd);
+  int n = abs(bx - ax) > abs(by - ay) ? abs(bx - ax) : abs(by - ay);
+  if (n < 1) n = 1; if (n > 220) n = 220;
+  float hr = 0.4f * fade, hg = 1.4f * fade, hb = 3.5f * fade;
+  float cr = 1.6f * fade, cg = 3.2f * fade, cb = 4.0f * fade;
+  float emHalo = 1.1f * fade, emCore = 1.65f * fade;
+  for (int s = 0; s <= n; s++) {
+    float u = s / (float)n;
+    int x = (int)lroundf(ax + (bx - ax) * u), y = (int)lroundf(ay + (by - ay) * u);
+    float d = ad + (bd - ad) * u;
+    if (mainBolt) {
+      put(x, y - 1, d - 0.02f, hr, hg, hb, emHalo, O_FX);
+      put(x, y + 1, d - 0.02f, hr, hg, hb, emHalo, O_FX);
+      put(x - 1, y, d - 0.02f, hr, hg, hb, emHalo, O_FX);
+      put(x + 1, y, d - 0.02f, hr, hg, hb, emHalo, O_FX);
+    }
+    put(x, y, d, cr, cg, cb, emCore, O_FX);
   }
 }
 
@@ -461,7 +564,12 @@ static void fx_update_particles(float t) {
         q->v.z += (24.0f - q->v.z) * 0.9f * DT;
         q->p = vadd(q->p, vmul(q->v, DT));
         break;
-      case P_FLASH: case P_RAIL_BEAM: break;
+      case P_FLASH: case P_RAIL_BEAM: case P_TESLA_ARC: case P_PRISM_BEAM: case P_SONIC_RING: break;
+      case P_CONTRAIL:
+        q->v = vmul(q->v, 1.0f - 2.4f * DT);
+        q->v.z += 3.5f * DT;
+        q->p = vadd(q->p, vmul(q->v, DT));
+        break;
       case P_FIRE: case P_MIST:
         q->v = vmul(q->v, 1.0f - 2.6f * DT);
         q->v.z += (q->type == P_FIRE ? 34.0f : -6.0f) * DT;
@@ -546,6 +654,109 @@ static void fx_draw_all(void) {
             put(x, y + 1, d - 0.02f, q->c[0] * 2.6f * k, q->c[1] * 2.6f * k, q->c[2] * 2.6f * k, 1.2f * k, O_FX);
           }
           put(x, y, d, (1.5f + q->c[0] * 2.5f) * k, (1.5f + q->c[1] * 2.5f) * k, (1.5f + q->c[2] * 2.5f) * k, 1.6f * k, O_FX);
+        }
+      } break;
+      case P_CONTRAIL: {
+        float k = 1.0f - a;
+        draw_puff(q->p, 1.2f + 1.0f * a, q->c, 0.88f * k, 1.05f * k, 0.0f);
+      } break;
+      case P_TESLA_ARC: {
+        float k = 1.0f - a * 0.85f;
+        V3 seg = vsub(q->p2, q->p);
+        float L = vlen(seg);
+        V3 dir = vnorm(seg);
+        V3 ref = (fabsf(dir.z) < 0.85f) ? v3(0, 0, 1) : v3(1, 0, 0);
+        V3 rgt = vnorm(vcross(dir, ref));
+        V3 up  = vcross(rgt, dir);
+        float jAmp = minf(16.0f, 3.0f + L * 0.08f);
+        uint32_t st = hash32((uint32_t)(q->seed * 65535.0f) + (uint32_t)(frameN / 2) * 2654435761u);
+        V3 prev = q->p;
+        for (int s = 1; s <= 7; s++) {
+          float u = s / 7.0f;
+          V3 pt = vlerp(q->p, q->p2, u);
+          if (s < 7) {
+            st = st * 1664525u + 1013904223u;
+            float j1 = (rnd01(st) * 2.0f - 1.0f) * jAmp * sinf(u * PI);
+            st = st * 1664525u + 1013904223u;
+            float j2 = (rnd01(st) * 2.0f - 1.0f) * jAmp * 0.85f * sinf(u * PI);
+            pt = vadd(pt, vadd(vmul(rgt, j1), vmul(up, j2)));
+          }
+          fx_bolt_seg(prev, pt, k, 1);
+          // 2 jagged side forks branching off the main bolt
+          if (s == 2 || s == 4) {
+            st = st * 1664525u + 1013904223u;
+            float fsign = (st & 1u) ? 1.0f : -1.0f;
+            float flen = 8.0f + rnd01(st >> 1) * 14.0f;
+            V3 fk1 = vadd(pt, vadd(vmul(dir, flen * 0.55f), vadd(vmul(rgt, fsign * flen * 0.72f), vmul(up, (rnd01(st) * 2.0f - 1.0f) * 6.0f))));
+            st = st * 1664525u + 1013904223u;
+            V3 fk2 = vadd(fk1, vadd(vmul(dir, flen * 0.50f), vadd(vmul(rgt, fsign * flen * 0.65f), vmul(up, (rnd01(st) * 2.0f - 1.0f) * 7.0f))));
+            fx_bolt_seg(pt, fk1, k * 0.78f, 0);
+            fx_bolt_seg(fk1, fk2, k * 0.52f, 0);
+          }
+          prev = pt;
+        }
+      } break;
+      case P_PRISM_BEAM: {
+        float k = (1.0f - a) * (1.0f - a * 0.35f);
+        int ax, ay, bx, by; float ad, bd;
+        proj(q->p.x, q->p.y, q->p.z, &ax, &ay, &ad);
+        proj(q->p2.x, q->p2.y, q->p2.z, &bx, &by, &bd);
+        int n = abs(bx - ax) > abs(by - ay) ? abs(bx - ax) : abs(by - ay);
+        if (n < 1) n = 1; if (n > 500) n = 500;
+        for (int s = 0; s <= n; s++) {
+          float u = s / (float)n;
+          int x = (int)lroundf(ax + (bx - ax) * u), y = (int)lroundf(ay + (by - ay) * u);
+          float d = ad + (bd - ad) * u;
+          // Golden-cyan outer refraction glow
+          float gr = (s & 1) ? 0.9f : 3.4f, gg = (s & 1) ? 2.8f : 2.5f, gb = (s & 1) ? 3.6f : 0.7f;
+          put(x, y - 1, d - 0.02f, gr * k, gg * k, gb * k, 1.35f * k, O_FX);
+          put(x, y + 1, d - 0.02f, gb * k, gg * k, gr * k, 1.35f * k, O_FX);
+          put(x - 1, y, d - 0.02f, gr * k, gg * k, gb * k, 1.15f * k, O_FX);
+          put(x + 1, y, d - 0.02f, gb * k, gg * k, gr * k, 1.15f * k, O_FX);
+          // Blinding crystalline white core
+          put(x, y, d, 4.0f * k, 3.85f * k, 3.3f * k, 1.8f * k, O_FX);
+        }
+        // Shimmering diamond glint cross at both ends
+        int rad = 2 + (int)(5.0f * k);
+        for (int end = 0; end < 2; end++) {
+          int ex = end ? bx : ax, ey = end ? by : ay;
+          float ed = (end ? bd : ad) + 0.1f;
+          put(ex, ey, ed, 4.2f * k, 4.0f * k, 3.5f * k, 1.9f * k, O_FX);
+          for (int g = 1; g <= rad; g++) {
+            float gk = k * (1.0f - g / (float)(rad + 1));
+            put(ex - g, ey, ed, 3.4f * gk, 3.1f * gk, 1.6f * gk, 1.4f * gk, O_FX);
+            put(ex + g, ey, ed, 3.4f * gk, 3.1f * gk, 1.6f * gk, 1.4f * gk, O_FX);
+            put(ex, ey - g, ed, 1.4f * gk, 3.2f * gk, 3.8f * gk, 1.4f * gk, O_FX);
+            put(ex, ey + g, ed, 1.4f * gk, 3.2f * gk, 3.8f * gk, 1.4f * gk, O_FX);
+          }
+        }
+      } break;
+      case P_SONIC_RING: {
+        float k = a;
+        float fade = 1.0f - a;
+        float rad = 6.0f + k * 28.0f;
+        V3 nrm = vnorm(q->v);
+        V3 ref = (fabsf(nrm.z) < 0.85f) ? v3(0, 0, 1) : v3(1, 0, 0);
+        V3 b1 = vnorm(vcross(nrm, ref));
+        V3 b2 = vcross(nrm, b1);
+        float al = fade * 0.95f;
+        for (int s = 0; s < 24; s++) {
+          float ang = (s / 24.0f) * TAU;
+          V3 off = vadd(vmul(b1, cosf(ang) * rad), vmul(b2, sinf(ang) * rad));
+          V3 rp = vadd(q->p, off);
+          int sx, sy; float d;
+          proj(rp.x, rp.y, rp.z, &sx, &sy, &d);
+          if ((unsigned)sx < W && (unsigned)sy < H && al > stip(sx, sy)) {
+            put(sx, sy, d, 2.2f * fade, 2.5f * fade, 2.8f * fade, 1.15f * fade, O_FX);
+          }
+          if (fade > 0.35f) {
+            V3 rp2 = vadd(q->p, vmul(off, 0.90f));
+            int sx2, sy2; float d2;
+            proj(rp2.x, rp2.y, rp2.z, &sx2, &sy2, &d2);
+            if ((unsigned)sx2 < W && (unsigned)sy2 < H && (al * 0.65f) > stip(sx2, sy2)) {
+              put(sx2, sy2, d2, 1.5f * fade, 1.9f * fade, 2.4f * fade, 0.85f * fade, O_FX);
+            }
+          }
         }
       } break;
       case P_DUST:  draw_puff(q->p, q->size * (0.7f + 1.3f * a), q->c, 0.5f * (1.0f - a), 0.0f, 0.0f); break;

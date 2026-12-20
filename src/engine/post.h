@@ -13,6 +13,7 @@ static float outlineBuf[H][W];
 static float fadeK = 1.0f;
 static float flashK = 0.0f;
 static float outlineK = 0.55f;
+static float g_flashScale = 0.80f; // Photosensitivity accessibility control (0.0..1.0)
 
 static void post_outline_rows(int y0, int y1, int wid, void *ctx) {
   (void)wid; (void)ctx;
@@ -115,8 +116,9 @@ static void blur_box_mt(float (*src)[W][3], float (*dst)[W][3], int R) {
 static void post_tonemap_rows(int y0, int y1, int wid, void *ctx) {
   (void)wid; (void)ctx;
   float fk = clampf(fadeK, 0.0f, 1.0f);
-  float fl = clampf(flashK, 0.0f, 0.30f); // never wash out frame (>0.3 destroys contrast)
-  float sf = clampf(stormFlashK, 0.0f, 0.85f);
+  float fsc = clampf(g_flashScale, 0.0f, 1.0f);
+  float fl = clampf(flashK, 0.0f, 0.30f) * fsc; // never wash out frame (>0.3 destroys contrast)
+  float sf = clampf(stormFlashK, 0.0f, 0.85f) * fsc;
   float sfR = sf * 0.28f, sfG = sf * 0.34f, sfB = sf * 0.48f;
   float sfMul = 1.0f + sf * 0.65f;
   for (int y = y0; y < y1; y++) {

@@ -52,17 +52,33 @@ typedef enum {
   SFX_AEGIS,
   SFX_THUNDER,
   SFX_HORN,
-  SFX_TRANSFORM
+  SFX_TRANSFORM,
+  SFX_SONIC_BOOM,
+  SFX_TESLA,
+  SFX_PRISM,
+  SFX_KIROV_HORN,
+  SFX_ORE_COLLECT,
+  SFX_BEAM_RIFLE,
+  SFX_PSYCHO_HUM,
+  SFX_MLRS_SALVO,
+  SFX_SAM_LAUNCH,
+  SFX_CHRONO_WARP,
+  SFX_BUILD_DONE,
+  SFX_NEW_UNIT
 } SfxKind;
 
 typedef enum {
-  BGM_EASTERN = 0, // D Minor Pentatonic (Eastern Commonwealth Wheat Frontier)
-  BGM_NORDIC  = 1, // A Aeolian Industrial March (Nordic Iron Bridge)
-  BGM_PACIFIC = 2, // D Dorian Dark Synthwave (Neo-Pacific Metroplex)
-  BGM_DESERT  = 3, // E Phrygian Dominant (Sunsea Desert Oasis)
-  BGM_FOUNDRY = 4, // C Harmonic Minor Dieselpunk Anthem (Red Foundry Winter)
-  BGM_BOSS    = 5, // 138 BPM Overdrive Boss Theme!
-  BGM_COUNT   = 6
+  BGM_EASTERN      = 0, // D Minor Pentatonic (Eastern Commonwealth Wheat Frontier)
+  BGM_NORDIC       = 1, // A Aeolian Industrial March (Nordic Iron Bridge)
+  BGM_PACIFIC      = 2, // D Dorian Dark Synthwave (Neo-Pacific Metroplex)
+  BGM_DESERT       = 3, // E Phrygian Dominant (Sunsea Desert Oasis)
+  BGM_FOUNDRY      = 4, // C Harmonic Minor Dieselpunk Anthem (Red Foundry Winter)
+  BGM_BOSS         = 5, // 138 BPM Overdrive Boss Theme!
+  BGM_RED_ALERT    = 6, // 126 BPM Heavy Industrial Electric-Riff March (Hell March Tribute)
+  BGM_GUNDAM_SPACE = 7, // 142 BPM Heroic Orbital Space-Opera Synth-Brass Anthem (G-minor / Bb-major)
+  BGM_MODERN_OPS   = 8, // 124 BPM Tense Tactical Combined-Arms Operations Groove (F-minor)
+  BGM_HONGKONG     = 9, // 128 BPM Heavy Industrial-Heroic Victoria Harbour Kaiju Battle (C-min/Eb-maj)
+  BGM_COUNT        = 10
 } BgmTheme;
 
 // Direct Form 2 Transposed Biquad Filter
@@ -148,6 +164,8 @@ typedef struct {
   float targetRain, rain;
   float targetBlizzard, blizzard;
   float masterVol;
+  float sfxVol, bgmVol;
+  float duckEnv;
   int musicEnabled;
   int muted;
 
@@ -195,6 +213,9 @@ static void synth_init_sr(int sr) {
 #endif
   g_synth.rng = 0x51A7F319u;
   g_synth.masterVol = 0.85f;
+  g_synth.sfxVol = 0.90f;
+  g_synth.bgmVol = 0.75f;
+  g_synth.duckEnv = 0.0f;
   g_synth.musicEnabled = 1;
   g_synth.targetWind = 0.85f;
 
@@ -232,6 +253,11 @@ static void synth_shutdown(void) {
 #endif
 }
 
+static void synth_set_volumes(float master, float sfx, float bgm) {
+  g_synth.masterVol = master < 0.0f ? 0.0f : (master > 1.5f ? 1.5f : master);
+  g_synth.sfxVol    = sfx    < 0.0f ? 0.0f : (sfx    > 1.5f ? 1.5f : sfx);
+  g_synth.bgmVol    = bgm    < 0.0f ? 0.0f : (bgm    > 1.5f ? 1.5f : bgm);
+}
 static void synth_set_env(float thruster, float wind, float urban, float fire, float combat) {
   g_synth.targetThruster = thruster;
   g_synth.targetWind     = wind;
@@ -382,6 +408,54 @@ static void synth_spawn_voice(const SfxCmd *cmd) {
     case SFX_TRANSFORM:
       v->dur = 0.56f; v->f0 = 180.0f * pm; v->f1 = 640.0f * pm;
       bq_set_bp(&v->flt1, 920.0f, 2.2f); bq_set_bp(&v->flt2, 2400.0f, 1.6f);
+      break;
+    case SFX_SONIC_BOOM:
+      v->dur = 1.05f; v->f0 = 110.0f * pm; v->f1 = 24.0f * pm;
+      bq_set_bp(&v->flt1, 2600.0f, 1.3f); bq_set_bp(&v->flt2, 460.0f, 0.9f);
+      break;
+    case SFX_TESLA:
+      v->dur = 0.72f; v->f0 = 60.0f * pm; v->f1 = 120.0f * pm;
+      bq_set_bp(&v->flt1, 2200.0f, 1.6f); bq_set_hp(&v->flt2, 4200.0f, 0.9f);
+      break;
+    case SFX_PRISM:
+      v->dur = 0.68f; v->f0 = 1480.0f * pm; v->f1 = 3200.0f * pm;
+      bq_set_bp(&v->flt1, 2600.0f, 2.2f); bq_set_hp(&v->flt2, 3600.0f, 1.2f);
+      break;
+    case SFX_KIROV_HORN:
+      v->dur = 1.35f; v->f0 = 73.0f * pm; v->f1 = 110.0f * pm;
+      bq_set_lp(&v->flt1, 780.0f, 1.35f); bq_set_bp(&v->flt2, 320.0f, 1.1f);
+      break;
+    case SFX_ORE_COLLECT:
+      v->dur = 0.26f; v->f0 = 1318.5f * pm; v->f1 = 1975.5f * pm;
+      bq_set_hp(&v->flt1, 2400.0f, 1.0f);
+      break;
+    case SFX_BEAM_RIFLE:
+      v->dur = 0.42f; v->f0 = 3600.0f * pm; v->f1 = 380.0f * pm;
+      bq_set_bp(&v->flt1, 2200.0f, 2.6f); bq_set_hp(&v->flt2, 3400.0f, 1.1f);
+      break;
+    case SFX_PSYCHO_HUM:
+      v->dur = 1.25f; v->f0 = 220.0f * pm; v->f1 = 330.0f * pm;
+      bq_set_bp(&v->flt1, 950.0f, 3.2f); bq_set_bp(&v->flt2, 2700.0f, 2.6f);
+      break;
+    case SFX_MLRS_SALVO:
+      v->dur = 0.68f; v->f0 = 160.0f * pm; v->f1 = 520.0f * pm;
+      bq_set_bp(&v->flt1, 340.0f, 2.2f); bq_set_hp(&v->flt2, 2600.0f, 0.85f);
+      break;
+    case SFX_SAM_LAUNCH:
+      v->dur = 0.78f; v->f0 = 920.0f * pm; v->f1 = 3600.0f * pm;
+      bq_set_bp(&v->flt1, 1950.0f, 2.4f); bq_set_bp(&v->flt2, 3400.0f, 1.3f);
+      break;
+    case SFX_CHRONO_WARP:
+      v->dur = 0.95f; v->f0 = 1560.0f * pm; v->f1 = 110.0f * pm;
+      bq_set_bp(&v->flt1, 1850.0f, 2.8f); bq_set_hp(&v->flt2, 3800.0f, 1.0f);
+      break;
+    case SFX_BUILD_DONE:
+      v->dur = 0.52f; v->f0 = 523.25f * pm; v->f1 = 783.99f * pm;
+      bq_set_lp(&v->flt1, 3200.0f, 1.1f);
+      break;
+    case SFX_NEW_UNIT:
+      v->dur = 0.48f; v->f0 = 659.25f * pm; v->f1 = 987.77f * pm;
+      bq_set_hp(&v->flt1, 1800.0f, 0.85f);
       break;
     default: v->kind = SFX_NONE; break;
   }
@@ -563,6 +637,160 @@ static inline float voice_eval(Voice *v) {
       float hiss = bq_step(&v->flt2, n) * expf(-(1.0f - k) / 0.25f) * 0.35f;
       out = (clunk + servo + hiss) * (1.0f - k * 0.35f) * atk * 0.42f;
     } break;
+    case SFX_SONIC_BOOM: {
+      // Powerful sub-bass pressure thump (110Hz -> 24Hz) + supersonic N-wave double-shock & tearing air-rip sweep
+      float f = v->f0 * powf(v->f1 / v->f0, k);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      float thump = sinf(v->phase) * expf(-t / 0.28f) * 1.85f;
+      float shock2 = (t > 0.042f) ? expf(-(t - 0.042f) / 0.09f) * 0.65f : 0.0f;
+      float ripHi = bq_step(&v->flt1, n) * expf(-t / 0.14f) * (1.0f - k * 0.7f) * 1.65f;
+      float ripLo = bq_step(&v->flt2, n) * (expf(-t / 0.45f) + shock2) * 1.55f;
+      out = (thump + ripHi * (1.0f - k) + ripLo * (0.35f + 0.65f * k)) * atk * 0.56f;
+    } break;
+    case SFX_TESLA: {
+      // Intense 60Hz/120Hz transformer hum + high-voltage electric arc crackle burst (modulated saw + spiky HP noise)
+      v->phase  += v->f0 * AUDIO_INV_SR; if (v->phase  >= 1.0f) v->phase  -= 1.0f;
+      v->phase2 += v->f1 * AUDIO_INV_SR; if (v->phase2 >= 1.0f) v->phase2 -= 1.0f;
+      float saw60  = v->phase  * 2.0f - 1.0f;
+      float saw120 = v->phase2 * 2.0f - 1.0f;
+      float arcMod = 0.55f + 0.45f * sinf(t * 95.0f + sinf(t * 37.0f) * 3.0f);
+      float hum = (saw60 * 0.65f + saw120 * 0.55f + sinf(TAU * v->phase * 3.0f) * 0.25f) * arcMod;
+      float spike = (synth_rand01() < 0.09f) ? (n * 3.6f) : (n * 0.45f);
+      float crackle = bq_step(&v->flt2, spike) * 1.45f + bq_step(&v->flt1, saw120 + n * 0.8f) * 0.95f;
+      float env = atk * expf(-t / 0.28f) * (1.0f - k * 0.25f);
+      out = (hum * 0.85f + crackle) * env * 0.48f;
+    } break;
+    case SFX_PRISM: {
+      // Shimmering crystalline bell chord (1480Hz + 2220Hz + 3330Hz) + blazing laser sweep
+      float laserF = v->f1 * powf(0.10f, k);
+      v->phase  += TAU * laserF * AUDIO_INV_SR;
+      v->phase2 += TAU * v->f0  * AUDIO_INV_SR;
+      float bell = (sinf(v->phase2) * 0.60f + sinf(v->phase2 * 1.5f) * 0.48f + sinf(v->phase2 * 2.25f) * 0.36f)
+                 * (0.85f + 0.15f * sinf(t * 48.0f)) * expf(-t / 0.26f);
+      float laser = (sinf(v->phase) * 0.6f + bq_step(&v->flt1, sinf(v->phase * 2.0f) + n * 0.45f) * 0.85f)
+                  * expf(-t / 0.18f);
+      float sizzle = bq_step(&v->flt2, n) * expf(-t / 0.11f) * 0.55f;
+      out = (bell * 1.15f + laser + sizzle) * atk * 0.44f;
+    } break;
+    case SFX_KIROV_HORN: {
+      // Deep ominous twin-detuned brass airship foghorn (73Hz + 110Hz + rich brass harmonics, 1.35s)
+      float sag = 1.0f - 0.018f * k;
+      v->phase  += TAU * (v->f0 * sag) * AUDIO_INV_SR;
+      v->phase2 += TAU * (v->f1 * sag) * AUDIO_INV_SR;
+      float p1a = v->phase, p1b = v->phase + TAU * 0.48f * t, p2 = v->phase2;
+      float b1 = sinf(p1a) + 0.60f * sinf(p1a * 2.0f) + 0.38f * sinf(p1a * 3.0f) + 0.22f * sinf(p1a * 4.0f);
+      float b2 = sinf(p1b) + 0.55f * sinf(p1b * 2.0f) + 0.32f * sinf(p1b * 3.0f);
+      float b5 = sinf(p2)  + 0.45f * sinf(p2  * 2.0f) + 0.25f * sinf(p2  * 3.0f);
+      float env = (t < 0.08f ? t / 0.08f : 1.0f) * (t > v->dur - 0.30f ? maxf(0.0f, (v->dur - t) / 0.30f) : 1.0f);
+      float mix = b1 * 0.45f + b2 * 0.40f + b5 * 0.38f;
+      out = (bq_step(&v->flt1, mix) * 0.85f + bq_step(&v->flt2, mix) * 0.55f) * env * 0.38f;
+    } break;
+    case SFX_ORE_COLLECT: {
+      // Crisp classic RTS metallic ascending double-chime ($ credit clink)
+      float f = (t < 0.065f) ? v->f0 : v->f1;
+      float lt = (t < 0.065f) ? t : (t - 0.065f);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      float env = (lt < 0.002f ? lt * 500.0f : 1.0f) * expf(-lt / 0.062f);
+      float chime = sinf(v->phase) * 0.72f + sinf(v->phase * 2.0f) * 0.38f + sinf(v->phase * 2.76f) * 0.22f;
+      float clink = bq_step(&v->flt1, n) * expf(-lt / 0.008f) * 0.45f;
+      out = (chime * env + clink) * 0.30f;
+    } break;
+    case SFX_BEAM_RIFLE: {
+      // Iconic Gundam Beam Rifle "Bzz-PEW!" (sharp high-to-mid resonant pink-laser chirp + crystalline shimmer)
+      float f = v->f0 * powf(v->f1 / v->f0, powf(k, 0.55f));
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      v->phase2 += TAU * (v->f0 * 0.75f * (1.0f + 0.12f * sinf(t * 72.0f))) * AUDIO_INV_SR;
+      if (v->phase2 >= TAU) v->phase2 -= TAU;
+      float saw = (v->phase / TAU) * 2.0f - 1.0f;
+      float bzz = (t < 0.028f) ? (sinf(TAU * 1120.0f * t + 1.8f * sinf(TAU * 310.0f * t)) * (1.0f - t / 0.028f) * 0.85f) : 0.0f;
+      float chirp = (sinf(v->phase + 0.55f * sinf(v->phase * 2.0f)) * 0.75f + bq_step(&v->flt1, saw + n * 0.35f) * 0.95f) * expf(-t / 0.11f);
+      float shim = (sinf(v->phase2) * 0.35f + sinf(v->phase2 * 1.5f) * 0.25f + bq_step(&v->flt2, n) * 0.55f) * expf(-t / 0.16f);
+      float core = sinf(v->phase * 0.5f) * expf(-t / 0.075f) * 0.55f;
+      out = (bzz + chirp + shim * 0.7f + core) * atk * 0.44f;
+    } break;
+    case SFX_PSYCHO_HUM: {
+      // Ethereal NT-D psycho-frame awakening harmonic chord (ascending 5th + glassy bandpass sweep)
+      float sweepK = 1.0f - expf(-t * 3.2f);
+      float f = v->f0 * (1.0f + 0.5f * sweepK);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      v->phase2 += TAU * (v->f0 * 2.0f) * AUDIO_INV_SR;
+      if (v->phase2 >= TAU) v->phase2 -= TAU;
+      float vib = 0.85f + 0.15f * sinf(t * 24.0f);
+      float chord = (sinf(v->phase) * 0.55f + sinf(v->phase * 1.5f) * 0.42f
+                   + sinf(v->phase2) * 0.34f + sinf(v->phase2 * 1.25f) * 0.26f) * vib;
+      bq_set_bp(&v->flt1, 700.0f + 2600.0f * sinf(k * PI * 0.85f), 3.4f);
+      float glass = bq_step(&v->flt1, n * 0.45f + sinf(v->phase2 * 1.5f) * 0.55f);
+      float air = bq_step(&v->flt2, n * 0.65f + sinf(v->phase2 * 2.0f) * 0.35f);
+      float env = (t < 0.08f ? t / 0.08f : 1.0f) * expf(-t / 0.65f) * (1.0f - k * 0.25f);
+      out = (chord * 0.72f + glass * 0.90f + air * 0.45f) * env * 0.36f;
+    } break;
+    case SFX_MLRS_SALVO: {
+      // Heavy hollow tube whoosh + crisp rocket ignition hiss
+      float f = v->f0 * powf(v->f1 / v->f0, k * 0.7f);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      float tube = sinf(v->phase) * expf(-t / 0.085f) * 1.15f
+                 + bq_step(&v->flt1, n) * (1.4f + 0.8f * sinf(k * PI)) * expf(-t / 0.22f);
+      float hiss = bq_step(&v->flt2, n) * (t < 0.012f ? t / 0.012f : 1.0f) * expf(-t / 0.28f) * 1.35f;
+      float roar = sinf(v->phase * 0.5f + n * 0.25f) * expf(-t / 0.19f) * 0.65f;
+      out = (tube + hiss + roar) * atk * 0.46f;
+    } break;
+    case SFX_SAM_LAUNCH: {
+      // Sharp supersonic missile screech-whoosh
+      float f = v->f0 * powf(v->f1 / v->f0, powf(k, 0.65f));
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      float screech = (sinf(v->phase) * 0.55f + sinf(v->phase * 1.503f) * 0.35f) * expf(-t / 0.22f);
+      float whoosh = (bq_step(&v->flt1, n) * 1.35f + bq_step(&v->flt2, n) * 1.25f)
+                   * (t < 0.018f ? t / 0.018f : 1.0f) * expf(-t / 0.32f);
+      float pop = sinf(TAU * 180.0f * t) * expf(-t / 0.025f) * 0.85f;
+      out = (screech * 0.85f + whoosh + pop) * atk * 0.44f;
+    } break;
+    case SFX_CHRONO_WARP: {
+      // Classic Red Alert Chronosphere electric time-warp discharge (descending warbling resonant sine + bright zap)
+      float baseF = v->f0 * powf(v->f1 / v->f0, powf(k, 0.72f));
+      float warble = 1.0f + 0.24f * sinf(TAU * (24.0f - 14.0f * k) * t);
+      v->phase += TAU * (baseF * warble) * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      v->phase2 += TAU * (baseF * 1.99f) * AUDIO_INV_SR;
+      if (v->phase2 >= TAU) v->phase2 -= TAU;
+      float sineBody = (sinf(v->phase) * 0.90f + sinf(v->phase2) * 0.42f + tanhf(sinf(v->phase * 0.5f) * 2.0f) * 0.35f)
+                     * expf(-t / 0.42f);
+      float spike = (synth_rand01() < 0.12f) ? (n * 3.2f) : (n * 0.5f);
+      float zap = bq_step(&v->flt2, spike) * expf(-t / 0.075f) * 1.45f
+                + bq_step(&v->flt1, sinf(v->phase2) + n * 0.6f) * expf(-t / 0.28f) * 0.95f;
+      out = (sineBody + zap) * atk * (1.0f - k * 0.2f) * 0.46f;
+    } break;
+    case SFX_BUILD_DONE: {
+      // Authentic RTS "Construction Complete!" crisp double rising brass/synth confirmation chime
+      float f = (t < 0.135f) ? v->f0 : v->f1;
+      float lt = (t < 0.135f) ? t : (t - 0.135f);
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      v->phase2 += TAU * (f * 0.5f) * AUDIO_INV_SR;
+      if (v->phase2 >= TAU) v->phase2 -= TAU;
+      float saw = (v->phase / TAU) * 2.0f - 1.0f;
+      float brass = sinf(v->phase) * 0.65f + saw * 0.32f + sinf(v->phase2) * 0.28f;
+      float env = (lt < 0.005f ? lt * 200.0f : 1.0f) * expf(-lt / (t < 0.135f ? 0.095f : 0.22f));
+      out = bq_step(&v->flt1, brass) * env * 0.34f;
+    } break;
+    case SFX_NEW_UNIT: {
+      // Crisp RTS "Unit Ready!" bright triad arpeggio ping
+      static const float ratios[3] = {1.0f, 1.25992f, 1.49831f};
+      int ni = (int)(t / 0.072f); if (ni > 2) ni = 2;
+      float lt = t - ni * 0.072f; if (lt < 0.0f) lt = 0.0f;
+      float f = v->f0 * ratios[ni];
+      v->phase += TAU * f * AUDIO_INV_SR;
+      if (v->phase >= TAU) v->phase -= TAU;
+      v->phase2 += TAU * (f * 2.0f) * AUDIO_INV_SR;
+      if (v->phase2 >= TAU) v->phase2 -= TAU;
+      float env = (lt < 0.002f ? lt * 500.0f : 1.0f) * expf(-lt / (ni == 2 ? 0.19f : 0.075f));
+      float ping = (sinf(v->phase) * 0.72f + sinf(v->phase2) * 0.34f + sinf(v->phase * 3.0f) * 0.14f) * env;
+      float clk = bq_step(&v->flt1, n) * expf(-lt / 0.006f) * 0.25f;
+      out = (ping + clk) * 0.32f;
+    } break;
     default: break;
   }
   return out;
@@ -572,17 +800,21 @@ static inline float midi_to_hz(int midi) {
   return 440.0f * powf(2.0f, (midi - 69) * (1.0f / 12.0f));
 }
 
-// 6-Nation + Boss Adaptive Procedural BGM Composer (Pentatonic, Aeolian, Dorian, Phrygian Dominant, Harmonic Minor, Boss Overdrive!)
+// 6-Nation + Boss + Red Alert + Gundam Space + Modern Ops Adaptive Procedural BGM Composer
 static void synth_music_sample(float combat, float *oL, float *oR) {
-  static const double bpms[BGM_COUNT] = {108.0, 114.0, 120.0, 116.0, 112.0, 138.0};
-  // 16-step basslines (MIDI notes) for each nation + boss
+  static const double bpms[BGM_COUNT] = {108.0, 114.0, 120.0, 116.0, 112.0, 138.0, 126.0, 142.0, 124.0, 128.0};
+  // 16-step basslines (MIDI notes) for each nation + boss + Red Alert + Gundam Space + Modern Ops + Hong Kong Harbour
   static const int bassSeq[BGM_COUNT][16] = {
     {38,38,45,38, 36,36,43,36, 34,34,41,34, 36,38,41,45}, // Eastern (D min pentatonic)
     {33,33,40,33, 29,29,36,29, 31,31,38,31, 28,28,35,40}, // Nordic (A Aeolian heavy march)
     {38,38,41,38, 36,36,38,40, 34,34,36,38, 36,41,40,36}, // Neo-Pacific (D Dorian synthwave)
     {40,40,41,40, 40,44,41,40, 38,38,40,41, 40,41,44,41}, // Sunsea Desert (E Phrygian Dominant!)
     {36,36,43,36, 44,44,43,39, 35,35,36,43, 39,38,36,35}, // Red Foundry (C Harmonic Minor anthem)
-    {38,39,38,45, 38,39,44,45, 34,36,38,41, 44,43,41,39}  // Boss Overdrive (138 BPM!)
+    {38,39,38,45, 38,39,44,45, 34,36,38,41, 44,43,41,39}, // Boss Overdrive (138 BPM!)
+    {40,40,40,40, 41,41,43,41, 40,40,40,40, 43,41,40,47}, // Red Alert (126 BPM E Minor Phrygian Hell March!)
+    {43,43,55,43, 43,55,46,58, 43,43,55,43, 50,55,46,48}, // Gundam Space (142 BPM Driving G-min/Bb-maj Octave Bass!)
+    {41,41,53,41, 41,44,41,48, 41,41,53,41, 46,44,43,48}, // Modern Ops (124 BPM Tense F-minor Stealth Pulse!)
+    {36,36,36,43, 39,36,36,43, 32,32,39,32, 34,34,41,43}  // Hong Kong Harbour (128 BPM Heavy C-min Jaeger Ostinato!)
   };
   // 32-step iconic national lead melodies (0 = sustain/rest)
   static const int leadSeq[BGM_COUNT][32] = {
@@ -597,7 +829,15 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
     // Red Foundry: grim powerful Slavic C Harmonic Minor march
     {60,0,63,67, 68,0,67,0, 63,0,62,60, 59,0,60,0,   67,0,68,71, 72,0,68,67, 63,65,62,0, 59,0,60,0},
     // Boss Overdrive: relentless double-time battle lead
-    {62,63,62,69, 68,69,62,0, 65,67,69,70, 69,67,65,63, 62,69,74,0, 70,69,67,65, 68,67,65,63, 62,63,62,0}
+    {62,63,62,69, 68,69,62,0, 65,67,69,70, 69,67,65,63, 62,69,74,0, 70,69,67,65, 68,67,65,63, 62,63,62,0},
+    // Red Alert: aggressive staccato industrial electric-guitar & brass march riff (E Phrygian)
+    {64,0,64,65, 67,0,65,64, 64,0,67,69, 71,0,69,67,  64,0,65,64, 62,0,64,65, 67,65,64,62, 64,0,59,0},
+    // Gundam Space: soaring G-minor/Bb-major octave-leap space-opera synth-brass anthem
+    {67,0,74,0, 70,72,74,0, 79,0,77,74, 72,74,70,0,  75,0,70,74, 72,0,67,69, 70,72,74,77, 79,0,74,0},
+    // Modern Ops: tense tactical F-minor combined-arms staccato operations motif
+    {65,0,68,67, 65,0,60,0, 65,68,72,0, 70,68,67,0,  65,0,68,70, 72,0,73,72, 70,68,65,67, 68,0,60,0},
+    // Hong Kong Harbour: dramatic pounding C-minor brass-and-guitar titan march (original Pacific tribute!)
+    {60,0,0,67,  63,0,67,65, 60,0,58,60, 63,0,67,0,   72,0,70,67, 68,0,67,63, 65,0,63,62, 60,0,0,0}
   };
   static const int padChords[BGM_COUNT][4][3] = {
     {{50,57,62},{48,55,60},{46,53,58},{48,55,62}}, // Eastern open fifths
@@ -605,7 +845,11 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
     {{50,57,60},{48,55,59},{46,53,57},{48,55,62}}, // Neo-Pacific Dm7/Cmaj7
     {{52,56,59},{53,57,60},{50,53,57},{52,56,59}}, // Sunsea E maj / F maj Phrygian
     {{48,51,55},{56,60,63},{47,50,55},{48,51,55}}, // Red Foundry Cm / Ab / G
-    {{50,57,62},{51,58,63},{46,53,58},{49,56,61}}  // Boss tense chromatic shifts
+    {{50,57,62},{51,58,63},{46,53,58},{49,56,61}}, // Boss tense chromatic shifts
+    {{40,47,52},{41,48,53},{43,50,55},{40,47,52}}, // Red Alert Em / F / G / Em power chords
+    {{55,58,62},{58,62,65},{55,60,63},{50,57,62}}, // Gundam Space Gm / Bb / Cm/G / Dm
+    {{53,56,60},{56,60,63},{53,58,61},{55,60,63}}, // Modern Ops Fm / Ab / Bbm/F / Cm/G
+    {{48,55,60},{51,58,63},{44,51,56},{46,53,58}}  // Hong Kong Harbour Cm / Eb / Ab / Bb
   };
 
   BgmTheme th = g_synth.bgmTheme;
@@ -617,7 +861,8 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
   int step16 = step & 15;
   int step32 = step & 31;
   int bar4 = (step >> 4) & 3;
-  float drive = (th == BGM_BOSS) ? maxf(0.85f, combat) : combat;
+  float drive = (th == BGM_BOSS || th == BGM_RED_ALERT || th == BGM_GUNDAM_SPACE || th == BGM_HONGKONG) ? maxf(0.88f, combat)
+              : (th == BGM_MODERN_OPS ? maxf(0.76f, combat) : combat);
 
   if (step != g_synth.lastStep) {
     g_synth.lastStep = step;
@@ -631,19 +876,29 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
     int arpIdx = (step16 % 3);
     int arpOct = (step16 & 4) ? 12 : 0;
     g_synth.arpFreq = midi_to_hz(padChords[th][bar4][arpIdx] + arpOct);
-    g_synth.arpEnv = (th == BGM_DESERT || th == BGM_EASTERN || drive > 0.25f) ? 1.0f : 0.45f;
+    g_synth.arpEnv = (th == BGM_DESERT || th == BGM_EASTERN || th == BGM_GUNDAM_SPACE || drive > 0.25f) ? 1.0f : 0.45f;
 
     // Rhythm patterns customized per nation!
-    if (drive > 0.14f || th == BGM_BOSS) {
+    if (drive > 0.14f || th == BGM_BOSS || th == BGM_RED_ALERT || th == BGM_GUNDAM_SPACE || th == BGM_MODERN_OPS || th == BGM_HONGKONG) {
       int hitKick = (th == BGM_BOSS) ? ((step16 % 2) == 0)
+                  : (th == BGM_HONGKONG) ? (step16 == 0 || step16 == 3 || step16 == 6 || step16 == 8 || step16 == 11 || step16 == 14)
+                  : (th == BGM_GUNDAM_SPACE) ? (step16 == 0 || step16 == 4 || step16 == 8 || step16 == 12 || step16 == 14)
+                  : (th == BGM_MODERN_OPS) ? (step16 == 0 || step16 == 3 || step16 == 6 || step16 == 10 || step16 == 12)
+                  : (th == BGM_RED_ALERT) ? (step16 == 0 || step16 == 4 || step16 == 8 || step16 == 10 || step16 == 12)
                   : (th == BGM_DESERT) ? (step16 == 0 || step16 == 3 || step16 == 6 || step16 == 10 || step16 == 12)
                   : (step16 == 0 || step16 == 6 || step16 == 10 || (drive > 0.55f && step16 == 14));
       if (hitKick) { g_synth.kickEnv = 1.0f; g_synth.kickPhase = 0.0f; }
-      if (step16 == 4 || step16 == 12 || (th == BGM_FOUNDRY && step16 == 14)) g_synth.snareEnv = 0.85f * drive;
-      if ((step16 & 1) == 1) g_synth.hatEnv = (0.38f + 0.18f * (step16 % 4 == 3)) * drive;
+      if (step16 == 4 || step16 == 12 || ((th == BGM_FOUNDRY || th == BGM_RED_ALERT || th == BGM_GUNDAM_SPACE || th == BGM_HONGKONG) && step16 == 14)
+          || (th == BGM_MODERN_OPS && step16 == 15)) {
+        g_synth.snareEnv = ((th == BGM_MODERN_OPS && step16 == 15) ? 0.55f : 0.85f) * drive;
+      }
+      if ((step16 & 1) == 1 || (th == BGM_MODERN_OPS && (step16 % 4 == 2))) {
+        g_synth.hatEnv = (0.38f + 0.18f * (step16 % 4 == 3)) * drive;
+      }
     }
     bq_set_lp(&g_synth.bassFlt, 210.0f + drive * 640.0f + ((step16 % 4 == 0) ? 160.0f : 0.0f), 2.3f);
-    bq_set_lp(&g_synth.leadFlt, 1200.0f + drive * 2200.0f, (th == BGM_DESERT || th == BGM_EASTERN) ? 2.2f : 1.3f);
+    bq_set_lp(&g_synth.leadFlt, 1200.0f + drive * 2200.0f,
+              (th == BGM_DESERT || th == BGM_EASTERN || th == BGM_GUNDAM_SPACE) ? 2.1f : 1.3f);
   }
   g_synth.musicSample += 1.0;
 
@@ -653,11 +908,12 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
   if (g_synth.bassPhase >= 1.0f) g_synth.bassPhase -= 1.0f;
   float saw = g_synth.bassPhase * 2.0f - 1.0f;
   float sub = sinf(TAU * g_synth.bassPhase);
-  float bassEnv = expf(-stepFrac * (3.0f - 1.3f * drive));
+  float bassDecay = (th == BGM_MODERN_OPS) ? (3.8f - 1.2f * drive) : (3.0f - 1.3f * drive);
+  float bassEnv = expf(-stepFrac * bassDecay);
   float bass = bq_step(&g_synth.bassFlt, saw * 0.72f + sub * 0.45f) * bassEnv * (0.055f + 0.085f * drive);
 
   // 2. Signature National Lead Melody (smooth portamento + vibrato!)
-  float glide = (th == BGM_EASTERN || th == BGM_DESERT) ? 0.0014f : 0.006f;
+  float glide = (th == BGM_EASTERN || th == BGM_DESERT) ? 0.0014f : (th == BGM_GUNDAM_SPACE ? 0.008f : 0.006f);
   g_synth.leadFreq += (g_synth.leadTargetFreq - g_synth.leadFreq) * glide;
   float vib = 1.0f + ((th == BGM_EASTERN || th == BGM_DESERT) ? 0.011f : 0.004f) * sinf((float)sec * 34.0f);
   g_synth.leadPhase += g_synth.leadFreq * vib * AUDIO_INV_SR;
@@ -673,12 +929,28 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
   } else if (th == BGM_PACIFIC || th == BGM_BOSS) {
     // Cutting retro-synthwave saw + sub-square
     lWave = (g_synth.leadPhase * 2.0f - 1.0f) * 0.65f + (g_synth.leadPhase < 0.5f ? 0.35f : -0.35f);
+  } else if (th == BGM_RED_ALERT) {
+    // Crunchy overdriven electric-guitar / industrial brass march riff!
+    float raw = (g_synth.leadPhase * 2.0f - 1.0f) * 0.85f + (g_synth.leadPhase < 0.35f ? 0.65f : -0.65f);
+    lWave = tanhf(raw * 2.2f);
+  } else if (th == BGM_GUNDAM_SPACE) {
+    // Heroic orbital space-opera dual-detuned synth-brass anthem
+    float p1 = g_synth.leadPhase;
+    float p2 = fmodf(p1 * 1.0055f + (float)fmod(sec * 0.35, 1.0), 1.0f);
+    lWave = (p1 * 2.0f - 1.0f) * 0.52f + (p2 * 2.0f - 1.0f) * 0.48f + sinf(TAU * p1) * 0.30f;
+  } else if (th == BGM_MODERN_OPS) {
+    // Tense tactical combined-arms staccato pulse + subtle FM bite
+    float p = g_synth.leadPhase;
+    lWave = (p < 0.32f ? 0.78f : -0.42f) + 0.35f * sinf(TAU * p + 0.6f * sinf(TAU * p * 2.0f));
   } else {
     // Heroic brassy saw/triangle blend (Nordic / Foundry)
     lWave = (g_synth.leadPhase * 2.0f - 1.0f) * 0.55f + (2.0f * fabsf(2.0f * g_synth.leadPhase - 1.0f) - 1.0f) * 0.45f;
   }
   float lead = bq_step(&g_synth.leadFlt, lWave) * g_synth.leadEnv * (0.048f + 0.032f * drive);
-  g_synth.leadEnv *= (th == BGM_EASTERN || th == BGM_NORDIC) ? 0.99992f : 0.99985f;
+  g_synth.leadEnv *= (th == BGM_EASTERN || th == BGM_NORDIC) ? 0.99992f
+                   : (th == BGM_GUNDAM_SPACE ? 0.99988f
+                   : (th == BGM_MODERN_OPS ? 0.99962f
+                   : (th == BGM_RED_ALERT ? 0.99972f : 0.99985f)));
 
   // 3. National Plucked Arpeggio (Guzheng / Oud / Icy Chime / Synth Arp)
   g_synth.arpPhase += g_synth.arpFreq * AUDIO_INV_SR;
@@ -711,9 +983,10 @@ static void synth_music_sample(float combat, float *oL, float *oR) {
   }
   if (g_synth.snareEnv > 0.001f) {
     float sn = bq_step(&g_synth.snareFlt, synth_noise());
-    if (th == BGM_NORDIC || th == BGM_FOUNDRY) sn += sinf(TAU * 380.0f * (float)sec) * 0.35f; // metallic anvil clang!
+    if (th == BGM_NORDIC || th == BGM_FOUNDRY || th == BGM_RED_ALERT || th == BGM_HONGKONG) sn += sinf(TAU * 380.0f * (float)sec) * 0.35f; // metallic anvil clang!
+    if (th == BGM_MODERN_OPS) sn = sn * 1.18f + sinf(TAU * 210.0f * (float)sec) * 0.28f; // punchy tactical snare body
     drum += sn * g_synth.snareEnv * 0.11f;
-    g_synth.snareEnv *= 0.9991f;
+    g_synth.snareEnv *= (th == BGM_MODERN_OPS) ? 0.9984f : 0.9991f;
   }
   if (g_synth.hatEnv > 0.001f) {
     drum += bq_step(&g_synth.hatFlt, synth_noise()) * g_synth.hatEnv * 0.052f;
@@ -824,18 +1097,26 @@ static void synth_render_frames(float *stereoOut, int nframes) {
       L += cr * 0.72f; R += cr * 0.85f;
     }
 
-    // 4. Adaptive Procedural Synth Soundtrack
+    // 4. Adaptive Procedural Synth Soundtrack (with independent BGM bus + dynamic cinema ducking!)
+    g_synth.duckEnv *= 0.9996f;
     if (g_synth.musicEnabled) {
       float mL, mR;
       synth_music_sample(g_synth.combat, &mL, &mR);
-      L += mL; R += mR;
+      float duckMul = 1.0f - 0.32f * clampf(g_synth.duckEnv, 0.0f, 1.0f);
+      float bgmGain = clampf(g_synth.bgmVol, 0.0f, 1.5f) * 1.85f * duckMul;
+      L += mL * bgmGain; R += mR * bgmGain;
     }
 
-    // 5. Polyphonic One-Shot Voices
+    // 5. Polyphonic One-Shot Voices (independent SFX bus)
+    float sfxGain = clampf(g_synth.sfxVol, 0.0f, 1.5f);
     for (int v = 0; v < AUDIO_MAX_VOICES; v++) {
       Voice *vc = &g_synth.voices[v];
       if (vc->kind == SFX_NONE) continue;
-      float s = voice_eval(vc) * vc->gain;
+      if (vc->age < AUDIO_INV_SR * 2.0f &&
+          (vc->kind == SFX_EXPLOSION || vc->kind == SFX_SONIC_BOOM || vc->kind == SFX_THUNDER || vc->kind == SFX_KIROV_HORN)) {
+        g_synth.duckEnv = 1.0f;
+      }
+      float s = voice_eval(vc) * vc->gain * sfxGain;
       L += s * vc->panL;
       R += s * vc->panR;
       vc->age += AUDIO_INV_SR;

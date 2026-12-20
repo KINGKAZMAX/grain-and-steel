@@ -7,23 +7,24 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#080b10" />
   <link rel="manifest" href="./manifest.json" />
-  <title>麥浪鐵甲 · GRAIN &amp; STEEL — 紀元2089紅警全景變形機甲戰</title>
+  <title>麥浪鐵甲 · GRAIN &amp; STEEL — 紀元2089紅警×高達12機體超音速變形機甲戰</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="loading">
     <div class="logo">GRAIN &amp; STEEL</div>
-    <div class="sub" id="load-title">麥浪鐵甲 · 紀元 2089 — 100% 純代碼體素機甲・變形・雨雪雷暴・城鄉學園大戰場</div>
+    <div class="sub" id="load-title">麥浪鐵甲 · 紀元 2089 — 紅警磁暴/光棱/基洛夫 × 高達12機體超音速變形機甲戰</div>
     <div class="loader-bar"><div class="loader-fill"></div></div>
-    <div class="sub" id="load-status">正在建構 8192×6144 大陸級全景世界、校園交通、天氣系統與六國配樂...</div>
+    <div class="sub" id="load-status">正在建構 8192×6144 紅警戰場：磁暴線圈/光棱塔/基洛夫空艇/天啟坦克與 12 型超音速變形機甲...</div>
   </div>
 
   <div id="app">
     <div id="topbar">
       <button class="tb-btn crimson" id="tb-menu" title="返回主選單">選單</button>
       <select class="tb-sel" id="tb-map" aria-label="戰區選擇" title="切換六大戰區 [F1-F6]"></select>
-      <select class="tb-sel" id="tb-mech" aria-label="機甲選擇" title="切換六國機甲 [1-6]"></select>
-      <button class="tb-btn gold" id="tb-xform" title="機體變形：戰機 / 坦克 [F]">變形</button>
+      <select class="tb-sel" id="tb-mech" aria-label="機甲選擇" title="切換十二型機甲 [1-6 / [ ]]"></select>
+      <button class="tb-btn gold" id="tb-xform" title="機體變形：超音速飛行器 [F]">變形</button>
+      <button class="tb-btn codex" id="tb-codex" title="紀元 2089 世界觀與軍事檔案 [C]">檔案</button>
       <button class="tb-btn" id="tb-wth" title="切換天氣：晴朗/降雨/降雪/雷暴 [V]">晴朗</button>
       <button class="tb-btn" id="tb-tod" title="切換晝夜光影 [T]">晴日</button>
       <button class="tb-btn lang" id="tb-lang" title="切換繁體中文 / English [L]">繁/EN</button>
@@ -44,18 +45,37 @@
           <div class="deck-row" id="deck-maps"></div>
         </div>
         <div class="deck-group">
-          <span class="deck-hdr" id="deck-mech-hdr">六國可變形機甲</span>
+          <span class="deck-hdr" id="deck-mech-hdr">十二型超音速變形機甲 · 六國 + 高達系譜（[ / ] 切換 · F 飛行）</span>
           <div class="deck-row" id="deck-mechs"></div>
         </div>
-        <div class="deck-tip" id="deck-tip">點擊右側雷達即可瞬間空降各區 · 點擊圖示一鍵變形/切天氣</div>
+        <div class="deck-tip" id="deck-tip">F 變形 · 空白音爆 · Q 武器 · Z 誘餌彈 · X 護盾 · Tab 分頁 · C 檔案</div>
       </div>
     </div>
 
     <div id="desktop-hint">
-      WASD 移動 · 左鍵開火 · 右鍵副武 · F 變形(戰機/坦克) · V 雨雪雷暴 · T 晝夜 · 1-6 機甲 · L 繁/英 · 點擊右側紅警雷達可瞬間空降各區
+      WASD 移動 · 左鍵開火 · 右鍵副武 · Q 切換武器 · Z 誘餌彈 · X 護盾 · E 近防 · F 飛行變形 · 空白音爆 · Tab 四分頁 · N/J/K 速建 · G 切歌 · C 檔案
     </div>
 
-    <button id="audio-banner">🔊 點擊螢幕任意位置開啟即時合成雨雪雷鳴、變形音效與六國配樂</button>
+    <!-- Epoch 2089 Worldview & Military Codex Modal -->
+    <div id="codex-modal" aria-hidden="true" role="dialog" aria-labelledby="codex-title">
+      <div class="codex-backdrop" id="codex-backdrop"></div>
+      <div class="codex-shell">
+        <div class="codex-header">
+          <div class="codex-title-wrap">
+            <span class="codex-tag" id="codex-tag">EPOCH 2089 // CLASSIFIED ARCHIVE</span>
+            <h2 id="codex-title">紀元 2089 世界觀與軍事檔案</h2>
+          </div>
+          <div class="codex-head-actions">
+            <button class="codex-mini-btn" id="codex-lang-btn" title="切換繁體中文 / English [L]">繁/EN</button>
+            <button class="codex-close-btn" id="codex-close" title="關閉 [ESC / C]">×</button>
+          </div>
+        </div>
+        <div class="codex-tabs" id="codex-tabs"></div>
+        <div class="codex-body" id="codex-body"></div>
+      </div>
+    </div>
+
+    <button id="audio-banner">🔊 點擊螢幕任意位置開啟即時合成雨雪雷鳴、變形音效與紅警風格六國配樂</button>
 
     <!-- Mobile & Touch Dual Control Overlay -->
     <div id="touch-layer">
@@ -67,14 +87,15 @@
       <div id="action-pad">
         <button class="act-btn" id="btn-fire">FIRE<span id="lbl-fire">主炮</span></button>
         <button class="act-btn" id="btn-msl">MSL<span id="lbl-msl">副武</span></button>
-        <button class="act-btn" id="btn-fly">FLY<span id="lbl-fly">懸停</span></button>
-        <button class="act-btn" id="btn-xform">XF<span id="lbl-xform">變形</span></button>
+        <button class="act-btn" id="btn-fly">HOVER<span id="lbl-fly">升空</span></button>
+        <button class="act-btn" id="btn-xform">FLY<span id="lbl-xform">飛行</span></button>
+        <button class="act-btn" id="btn-boost">BOOST<span id="lbl-boost">加力</span></button>
         <button class="act-btn" id="btn-pd">PD<span id="lbl-pd">近防</span></button>
       </div>
     </div>
   </div>
 
-  <script src="./grain_and_steel.js"></script>
-  <script src="./app.js"></script>
+  <script src="./grain_and_steel.js?v=72"></script>
+  <script src="./app.js?v=72"></script>
 </body>
 </html>

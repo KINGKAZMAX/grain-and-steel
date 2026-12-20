@@ -1,0 +1,73 @@
+name: Multi-Platform Release & Web Checks
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev clang
+      - name: Build Linux Release
+        run: CC=clang bash scripts/build_linux.sh
+      - name: Run Verification & Soak Suite
+        run: |
+          mkdir -p build captures
+          clang -std=c11 -O2 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -Isrc -o build/verify_all tests/verify_all.c -lm -lpthread
+          ./build/verify_all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grain-and-steel-linux-x64
+          path: build/linux/grain_and_steel
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MSYS2 MinGW64 + SDL2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-SDL2
+      - name: Build Windows Release
+        shell: msys2 {0}
+        run: |
+          mkdir -p build/windows
+          gcc -std=c11 -O3 -ffast-math -mwindows -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -Isrc $(sdl2-config --cflags) -o build/windows/GrainAndSteel.exe src/main.c $(sdl2-config --libs) -lm
+          cp /mingw64/bin/SDL2.dll build/windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grain-and-steel-windows-x64
+          path: build/windows/
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2
+        run: brew install sdl2
+      - name: Build macOS Universal App Bundle
+        run: make all app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grain-and-steel-macos-app
+          path: GrainAndSteel.app
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - name: Build WebAssembly
+        run: make web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grain-and-steel-web
+          path: web/
